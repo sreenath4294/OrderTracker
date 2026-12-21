@@ -1,0 +1,79 @@
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-frost font-sans text-ink antialiased;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-glacier ring-offset-2 ring-offset-frost;
+  }
+}
+
+@layer components {
+  /* Buttons: minimum 44px touch target */
+  .btn {
+    @apply inline-flex min-h-touch items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-cold text-white hover:bg-cold-light active:bg-cold-dark;
+  }
+
+  .btn-secondary {
+    @apply border border-rime bg-white text-cold hover:bg-frost;
+  }
+
+  .icon-btn {
+    @apply inline-flex min-h-touch min-w-touch items-center justify-center rounded-lg;
+  }
+
+  /* Form fields: 16px text so iOS Safari does not zoom on focus */
+  .field-label {
+    @apply mb-1 block text-sm font-semibold text-ink;
+  }
+
+  .field-input {
+    @apply block min-h-touch w-full rounded-lg border border-rime bg-white px-3 text-base text-ink placeholder:text-slate-400 focus:border-glacier;
+  }
+
+  .alert {
+    @apply rounded-lg border px-3 py-2 text-sm;
+  }
+
+  .alert-error {
+    @apply border-red-200 bg-red-50 text-red-800;
+  }
+
+  .alert-info {
+    @apply border-rime bg-white text-ink;
+  }
+
+  .alert-success {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+  }
+}
+
+@layer utilities {
+  /* Safe areas for iPhone notch / home indicator when installed to the home screen */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}

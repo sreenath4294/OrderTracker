@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// TEMPORARY RULES FOR DEVELOPMENT (steps 1 to 8).
+// Any signed-in user can read and write any document.
+// These are replaced with the role-based rules from the spec in step 9.
+// Do not put real customer data in the project while these rules are active.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
