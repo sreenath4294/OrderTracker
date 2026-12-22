@@ -120,3 +120,4 @@ export function setItemActive(items, id, active) {
     error: '',
   };
 }
+export const PAID_MODE_ID = 'pm_paid';

@@ -68,6 +68,14 @@ export function describeActivity(entry, context = {}) {
     return { title, lines };
   }
 
+  if (entry.action === 'payment') {
+    const p = after;
+    lines.push(`${formatCurrency(p.amount)} · ${itemLabel(context.paymentModes ?? [], p.mode)}${p.automatic ? ' · automatic' : ''}`);
+    lines.push(`Date ${formatDate(p.date)}`);
+    if (p.notes) lines.push(`Notes: ${p.notes}`);
+    return { title, lines };
+  }
+
   if (entry.action === 'assign' || entry.action === 'unassign') {
     const run = entry.action === 'assign' ? after : before;
     lines.push([run.routeName, formatDate(run.date), run.vehicleName].filter(Boolean).join(' · '));

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import ActivityTimeline from '../components/ActivityTimeline';
 import AssignToRunPanel from '../components/AssignToRunPanel';
 import LoadBar from '../components/LoadBar';
+import OrderPayments from '../components/OrderPayments';
 import FlashMessage from '../components/FlashMessage';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/OrderBadges';
 import RunStatusBadge from '../components/RunStatusBadge';
@@ -159,11 +160,13 @@ export default function OrderDetailPage() {
           <Row label="Payment mode">{itemLabel(lists.paymentModes, order.paymentMode)}</Row>
           <Row label="Total">{formatCurrency(order.totalAmount)}</Row>
           <Row label="Paid">{formatCurrency(order.amountPaid)}</Row>
-          <Row label="Balance due">
-            <span className="text-lg font-bold text-cold">{formatCurrency(order.balanceDue)}</span>
+          <Row label={order.balanceDue < 0 ? 'Credit to customer' : 'Balance due'}>
+            <span className="text-lg font-bold text-cold">{formatCurrency(Math.abs(order.balanceDue))}</span>
           </Row>
         </dl>
-        <p className="field-hint">Recording payments and the payments list come in step 7.</p>
+        <div className="mt-4 border-t border-rime pt-4">
+          <OrderPayments order={order} user={profile} />
+        </div>
       </Section>
 
       <Section title="Route run">

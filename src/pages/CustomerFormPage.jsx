@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import SelectField from '../components/SelectField';
 import TextField from '../components/TextField';
 import { useCustomers } from '../hooks/useCustomers';
@@ -174,6 +174,12 @@ export default function CustomerFormPage() {
           </button>
         </div>
       </form>
+
+      {!isNew && (
+        <Link to={`/customers/${customerId}/account`} className="btn btn-secondary mt-6 w-full">
+          View account and payments
+        </Link>
+      )}
 
       {!isNew && (
         <div className="mt-8 border-t border-rime pt-5">

@@ -25,6 +25,8 @@ import OrderDetailPage from './pages/OrderDetailPage';
 import RouteRunsPage from './pages/RouteRunsPage';
 import RouteRunFormPage from './pages/RouteRunFormPage';
 import RouteRunDetailPage from './pages/RouteRunDetailPage';
+import PaymentsPage from './pages/PaymentsPage';
+import CustomerAccountPage from './pages/CustomerAccountPage';
 
 // Routes for each page in PAGES (utils/access.js). Every route inherits that page's allowed roles.
 const PAGE_ROUTES = {
@@ -39,6 +41,7 @@ const PAGE_ROUTES = {
     { path: '/customers', element: <CustomersPage /> },
     { path: '/customers/new', element: <CustomerFormPage /> },
     { path: '/customers/:customerId', element: <CustomerFormPage /> },
+    { path: '/customers/:customerId/account', element: <CustomerAccountPage /> },
   ],
   vehicles: [
     { path: '/vehicles', element: <VehiclesPage /> },
@@ -62,6 +65,7 @@ const PAGE_ROUTES = {
     { path: '/route-runs/:runId', element: <RouteRunDetailPage /> },
     { path: '/route-runs/:runId/edit', element: <RouteRunFormPage /> },
   ],
+  payments: [{ path: '/payments', element: <PaymentsPage /> }],
   staff: [
     { path: '/staff', element: <StaffPage /> },
     { path: '/staff/new', element: <StaffFormPage /> },
@@ -70,9 +74,7 @@ const PAGE_ROUTES = {
 };
 
 // Build step in which each remaining page is implemented.
-const PLANNED_STEP = {
-  payments: 7,
-};
+const PLANNED_STEP = {};
 
 function routesFor(page) {
   return (

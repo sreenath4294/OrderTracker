@@ -12,6 +12,9 @@ import {
 import { db } from './firebase';
 import { trackWrite } from './writeTracker';
 import { calcPaymentSummary, formatOrderNumber, ORDER_STATUS } from '../utils/orderCalc';
+import { automaticPaymentAmount, buildPaymentFields, needsAutoPayment, PAYMENTS_COLLECTION } from '../utils/payments';
+import { PAID_MODE_ID } from '../utils/settingsLists';
+import { todayISO } from '../utils/dates';
 
 export const ORDERS_COLLECTION = 'orders';
 export const ACTIVITY_LOG = 'activityLog';
@@ -92,7 +95,8 @@ export async function createOrder(data, user) {
     const counter = await transaction.get(ORDER_COUNTER);
     const next = (counter.exists() ? Number(counter.data().lastNumber) || 0 : 0) + 1;
     const number = formatOrderNumber(next);
-    const payment = calcPaymentSummary(data.totalAmount, 0);
+    const autoAmount = data.paymentMode === PAID_MODE_ID ? automaticPaymentAmount(data.totalAmount, 0) : 0;
+    const payment = calcPaymentSummary(data.totalAmount, autoAmount);
 
     transaction.set(ORDER_COUNTER, { lastNumber: next });
     transaction.set(orderRef, {
@@ -116,6 +120,27 @@ export async function createOrder(data, user) {
         totalAmount: data.totalAmount,
       }),
     );
+    if (autoAmount > 0) {
+      transaction.set(
+        doc(collection(db, PAYMENTS_COLLECTION)),
+        paymentRecord(
+          {
+            orderId: orderRef.id,
+            customer: { id: data.customerId, name: data.customerName },
+            amount: autoAmount,
+            mode: data.paymentMode,
+            date: todayISO(),
+            notes: 'Recorded automatically: order saved as Paid.',
+            automatic: true,
+          },
+          user,
+        ),
+      );
+      transaction.set(
+        doc(collection(db, ORDERS_COLLECTION, orderRef.id, ACTIVITY_LOG)),
+        paymentLog(user, { amount: autoAmount, mode: data.paymentMode, date: todayISO(), notes: 'Recorded automatically: order saved as Paid.', automatic: true }),
+      );
+    }
     return number;
   });
 
@@ -129,6 +154,11 @@ export async function createOrder(data, user) {
  * changes: { oldValue, newValue } from diffOrder.
  */
 export function updateOrder(order, data, changes, user) {
+  if (needsAutoPayment(data, order)) return trackWrite(updateOrderWithAutoPayment(order, data, changes, user));
+  return batchUpdateOrder(order, data, changes, user);
+}
+
+function batchUpdateOrder(order, data, changes, user) {
   const batch = writeBatch(db);
   const orderRef = doc(db, ORDERS_COLLECTION, order.id);
   const { balanceDue, paymentStatus } = calcPaymentSummary(data.totalAmount, order.amountPaid ?? 0);
@@ -196,4 +226,62 @@ export function unassignOrderFromRun(order, run, user) {
   });
   batch.set(doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)), logEntry(user, 'unassign', runSummary(run), null));
   return trackWrite(batch.commit());
+}
+
+function userError(message) {
+  const error = new Error(message);
+  error.userMessage = message;
+  return error;
+}
+
+function paymentRecord({ orderId, customer, amount, mode, date, notes, automatic }, user) {
+  return {
+    ...buildPaymentFields({ orderId, customerId: customer.id, customerName: customer.name, amount, mode, date, notes, automatic }),
+    recordedBy: actor(user),
+    createdAt: serverTimestamp(),
+  };
+}
+
+function paymentLog(user, fields) {
+  return logEntry(user, 'payment', null, fields);
+}
+
+/**
+ * Saves an order whose mode is Paid and whose balance is not yet covered: the uncovered amount is
+ * recorded as an automatic payment in the same transaction. Needs a connection.
+ */
+async function updateOrderWithAutoPayment(order, data, changes, user) {
+  const orderRef = doc(db, ORDERS_COLLECTION, order.id);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(orderRef);
+    if (!snap.exists()) throw userError('This order no longer exists.');
+    const current = snap.data();
+    if (current.status === ORDER_STATUS.CANCELLED) throw userError('Cancelled orders cannot be edited.');
+
+    const paidSoFar = Number(current.amountPaid) || 0;
+    const autoAmount = automaticPaymentAmount(data.totalAmount, paidSoFar);
+    transaction.update(orderRef, {
+      ...data,
+      ...calcPaymentSummary(data.totalAmount, paidSoFar + autoAmount),
+      updatedBy: actor(user),
+      updatedAt: serverTimestamp(),
+    });
+    if (changes.newValue) {
+      transaction.set(
+        doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)),
+        logEntry(user, 'edit', changes.oldValue, changes.newValue),
+      );
+    }
+    if (autoAmount > 0) {
+      const note = 'Recorded automatically: order saved as Paid.';
+      transaction.set(
+        doc(collection(db, PAYMENTS_COLLECTION)),
+        paymentRecord({ orderId: order.id, customer: { id: order.customerId, name: order.customerName }, amount: autoAmount, mode: data.paymentMode, date: todayISO(), notes: note, automatic: true }, user),
+      );
+      transaction.set(
+        doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)),
+        paymentLog(user, { amount: autoAmount, mode: data.paymentMode, date: todayISO(), notes: note, automatic: true }),
+      );
+    }
+  });
 }

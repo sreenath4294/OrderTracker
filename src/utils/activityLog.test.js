@@ -67,3 +67,20 @@ describe('route run entries', () => {
     expect(describeActivity({ action: 'unassign', userName: 'Ravi', oldValue: run }).title).toBe('Removed from route run by Ravi');
   });
 });
+
+describe('payment entries', () => {
+  it('describes a recorded payment and an automatic one', () => {
+    const manual = describeActivity(
+      { action: 'payment', userName: 'Ravi', newValue: { amount: 400, mode: 'pm_credit', date: '2026-12-23', notes: 'Cash', automatic: false } },
+      { paymentModes },
+    );
+    expect(manual.title).toBe('Payment recorded by Ravi');
+    expect(manual.lines).toEqual(['₹400.00 · Credit', 'Date 23 Dec 2026', 'Notes: Cash']);
+
+    const auto = describeActivity(
+      { action: 'payment', userName: 'Ravi', newValue: { amount: 900, mode: 'pm_paid', date: '2026-12-23', automatic: true } },
+      { paymentModes },
+    );
+    expect(auto.lines[0]).toBe('₹900.00 · Paid · automatic');
+  });
+});
