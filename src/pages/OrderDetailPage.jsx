@@ -12,7 +12,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useOrder } from '../hooks/useOrder';
 import { useRouteRun } from '../hooks/useRouteRun';
 import { useSettings } from '../hooks/useSettings';
-import { cancelOrder, unassignOrderFromRun } from '../services/orderService';
+import { cancelOrder, markOrderDelivered, unassignOrderFromRun } from '../services/orderService';
 import { settleWrite } from '../services/writeTracker';
 import { formatDate, formatDateTime } from '../utils/dates';
 import { formatCurrency, formatCurrencyPrecise, formatWeight } from '../utils/format';
@@ -85,6 +85,19 @@ export default function OrderDetailPage() {
     try {
       const outcome = await settleWrite(unassignOrderFromRun(order, run, profile));
       setActionNotice(outcome === 'saved' ? `Removed from ${run.routeName}.` : QUEUED_MESSAGE);
+    } catch (err) {
+      setActionError(writeErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleMarkDelivered() {
+    setBusy(true);
+    setActionError('');
+    try {
+      const outcome = await settleWrite(markOrderDelivered(order, profile));
+      setActionNotice(outcome === 'saved' ? `${order.orderNumber} marked delivered.` : QUEUED_MESSAGE);
     } catch (err) {
       setActionError(writeErrorMessage(err));
     } finally {
@@ -210,6 +223,11 @@ export default function OrderDetailPage() {
           )
         ) : (
           <p className="text-slate-600">Not on a route run.</p>
+        )}
+        {order.status === ORDER_STATUS.OUT_FOR_DELIVERY && (
+          <button type="button" className="btn btn-primary mt-3 w-full" onClick={handleMarkDelivered} disabled={busy}>
+            Mark delivered
+          </button>
         )}
         {actionError && !cancelling && (
           <p role="alert" className="alert alert-error mt-3">

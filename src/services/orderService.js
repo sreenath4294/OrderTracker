@@ -285,3 +285,18 @@ async function updateOrderWithAutoPayment(order, data, changes, user) {
     }
   });
 }
+
+/** Marks an order that is Out for Delivery as Delivered. Logged on the order. Works offline (batch). */
+export function markOrderDelivered(order, user) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ORDERS_COLLECTION, order.id), {
+    status: ORDER_STATUS.DELIVERED,
+    updatedBy: actor(user),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(
+    doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)),
+    logEntry(user, 'status', { status: order.status }, { status: ORDER_STATUS.DELIVERED }),
+  );
+  return trackWrite(batch.commit());
+}

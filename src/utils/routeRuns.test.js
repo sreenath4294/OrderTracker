@@ -9,6 +9,10 @@ import {
   sortByOrderNumber,
   sortRuns,
   validateRunForm,
+  canDispatchRun,
+  canCompleteRun,
+  canMarkDelivered,
+  countOutForDelivery,
 } from './routeRuns';
 
 const orders = [
@@ -112,5 +116,24 @@ describe('validateRunForm', () => {
     expect(
       validateRunForm({ routeId: 'r2', date: '2026-12-23', vehicleId: 'v1' }, { routes, vehicles, original: { routeId: 'r2' } }).errors,
     ).toEqual({});
+  });
+});
+
+describe('delivery rules', () => {
+  it('dispatches a Planned run only when an order is Assigned', () => {
+    expect(canDispatchRun({ status: 'Planned' }, [{ status: 'Assigned' }])).toBe(true);
+    expect(canDispatchRun({ status: 'Planned' }, [{ status: 'Cancelled' }])).toBe(false);
+    expect(canDispatchRun({ status: 'Dispatched' }, [{ status: 'Assigned' }])).toBe(false);
+  });
+
+  it('completes only a Dispatched run', () => {
+    expect(canCompleteRun({ status: 'Dispatched' })).toBe(true);
+    expect(canCompleteRun({ status: 'Planned' })).toBe(false);
+  });
+
+  it('marks only Out for Delivery orders as delivered', () => {
+    expect(canMarkDelivered({ status: 'Out for Delivery' })).toBe(true);
+    expect(canMarkDelivered({ status: 'Assigned' })).toBe(false);
+    expect(countOutForDelivery([{ status: 'Out for Delivery' }, { status: 'Delivered' }])).toBe(1);
   });
 });

@@ -21,6 +21,13 @@
   - Overpayment is allowed. The excess is shown as credit owed to the customer (order and customer account).
   - Cancelled orders cannot take payments. Payments already on a cancelled order are shown separately on the customer account and are not billed.
   - Customer account: billed (excluding cancelled), paid, outstanding, credit, plus the customer's orders and payments.
+- 2026-12-23 (step 8, delivery):
+  - Dispatch: only a Planned run with at least one Assigned order. Every Assigned order on the run moves to Out for Delivery (logged on each order), and the run becomes Dispatched. Cancelled orders are skipped. Dispatch runs in one transaction and needs a connection.
+  - After dispatch the run cannot be changed, and orders cannot be added or removed.
+  - Mark delivered: an order that is Out for Delivery becomes Delivered (logged). Available from the run page and the order page. Works offline.
+  - Complete: only a Dispatched run. If orders are still out for delivery, the user is warned and may still complete.
+- 2026-12-23 (dashboard):
+  - Home screen shows today's orders (total excludes cancelled; the status breakdown includes cancelled), today's route runs with their load, and the number of orders due tomorrow. Each count links to the filtered Orders list or Route runs list.
 - 2026-12-21:
   - Roles reduced to admin and office. The delivery role and delivery view move to a later version.
   - Payment modes seeded as Paid and Credit only. "Credit" means cash was not received on the order.

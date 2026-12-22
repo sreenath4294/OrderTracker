@@ -121,3 +121,26 @@ export function validateRunForm(values, { routes = [], vehicles = [], original =
     },
   };
 }
+
+// ---------- Delivery (step 8) ----------
+
+// Dispatch needs a Planned run with at least one order ready to go (Assigned).
+export function canDispatchRun(run, orders) {
+  return run.status === RUN_STATUS.PLANNED && orders.some((o) => o.status === ORDER_STATUS.ASSIGNED);
+}
+
+export function canCompleteRun(run) {
+  return run.status === RUN_STATUS.DISPATCHED;
+}
+
+export function canMarkDelivered(order) {
+  return order.status === ORDER_STATUS.OUT_FOR_DELIVERY;
+}
+
+export function countOutForDelivery(orders) {
+  return orders.filter((o) => o.status === ORDER_STATUS.OUT_FOR_DELIVERY).length;
+}
+
+export function countDelivered(orders) {
+  return orders.filter((o) => o.status === ORDER_STATUS.DELIVERED).length;
+}

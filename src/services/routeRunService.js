@@ -1,6 +1,8 @@
 import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { RUN_STATUS, runKey } from '../utils/routeRuns';
+import { ORDER_STATUS } from '../utils/orderCalc';
+import { ACTIVITY_LOG, ORDERS_COLLECTION } from './orderService';
 
 export const ROUTE_RUNS_COLLECTION = 'routeRuns';
 // One document per route + date (id "YYYY-MM-DD_routeId"), holding the run's id.
@@ -83,5 +85,85 @@ export async function updateRouteRun(run, data, user) {
       transaction.set(newKeyRef, { runId: run.id });
     }
     transaction.update(runRef, { ...data, updatedBy: actor(user), updatedAt: serverTimestamp() });
+  });
+}
+
+function userError(message) {
+  const error = new Error(message);
+  error.userMessage = message;
+  return error;
+}
+
+function orderLog(user, orderId, oldStatus, newStatus) {
+  return {
+    ref: doc(collection(db, ORDERS_COLLECTION, orderId, ACTIVITY_LOG)),
+    data: {
+      action: 'status',
+      oldValue: { status: oldStatus },
+      newValue: { status: newStatus },
+      userId: user.id,
+      userName: user.name || user.email || '',
+      timestamp: serverTimestamp(),
+    },
+  };
+}
+
+/**
+ * Dispatches a Planned run: every Assigned order on it moves to Out for Delivery (logged on each order),
+ * and the run becomes Dispatched. Cancelled orders are skipped. One transaction, so it needs a connection.
+ * orderIds: the ids of the orders currently on the run.
+ */
+export async function dispatchRouteRun(run, orderIds, user) {
+  const runRef = doc(db, ROUTE_RUNS_COLLECTION, run.id);
+  const orderRefs = orderIds.map((id) => doc(db, ORDERS_COLLECTION, id));
+
+  await runTransaction(db, async (transaction) => {
+    const runSnap = await transaction.get(runRef);
+    if (!runSnap.exists()) throw userError('This run no longer exists.');
+    if (runSnap.data().status !== RUN_STATUS.PLANNED) throw userError('This run has already been dispatched.');
+
+    const orderSnaps = await Promise.all(orderRefs.map((ref) => transaction.get(ref)));
+    let moved = 0;
+    orderSnaps.forEach((snap, index) => {
+      if (!snap.exists()) return;
+      const order = snap.data();
+      if (order.routeRunId !== run.id || order.status !== ORDER_STATUS.ASSIGNED) return;
+      transaction.update(orderRefs[index], {
+        status: ORDER_STATUS.OUT_FOR_DELIVERY,
+        updatedBy: actor(user),
+        updatedAt: serverTimestamp(),
+      });
+      const log = orderLog(user, orderRefs[index].id, ORDER_STATUS.ASSIGNED, ORDER_STATUS.OUT_FOR_DELIVERY);
+      transaction.set(log.ref, log.data);
+      moved += 1;
+    });
+
+    if (moved === 0) throw userError('No orders on this run are ready to dispatch.');
+    transaction.update(runRef, {
+      status: RUN_STATUS.DISPATCHED,
+      dispatchedBy: actor(user),
+      dispatchedAt: serverTimestamp(),
+      updatedBy: actor(user),
+      updatedAt: serverTimestamp(),
+    });
+  });
+
+  return moved;
+}
+
+/** Completes a Dispatched run. Needs a connection (transaction). */
+export async function completeRouteRun(run, user) {
+  const runRef = doc(db, ROUTE_RUNS_COLLECTION, run.id);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(runRef);
+    if (!snap.exists()) throw userError('This run no longer exists.');
+    if (snap.data().status !== RUN_STATUS.DISPATCHED) throw userError('Only dispatched runs can be completed.');
+    transaction.update(runRef, {
+      status: RUN_STATUS.COMPLETED,
+      completedBy: actor(user),
+      completedAt: serverTimestamp(),
+      updatedBy: actor(user),
+      updatedAt: serverTimestamp(),
+    });
   });
 }

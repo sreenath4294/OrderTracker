@@ -40,3 +40,8 @@ export function formatDateTime(value) {
     minute: '2-digit',
   });
 }
+
+// The day after `now`, as YYYY-MM-DD (handles month and year ends).
+export function tomorrowISO(now = new Date()) {
+  return toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+}

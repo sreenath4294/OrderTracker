@@ -8,7 +8,8 @@ import RunStatusBadge from '../components/RunStatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import { useOrders } from '../hooks/useOrders';
 import { useRouteRun } from '../hooks/useRouteRun';
-import { assignOrderToRun, unassignOrderFromRun } from '../services/orderService';
+import { assignOrderToRun, markOrderDelivered, unassignOrderFromRun } from '../services/orderService';
+import { completeRouteRun, dispatchRouteRun } from '../services/routeRunService';
 import { settleWrite } from '../services/writeTracker';
 import { formatDate } from '../utils/dates';
 import { formatWeight } from '../utils/format';
@@ -16,9 +17,14 @@ import { ORDER_STATUS } from '../utils/orderCalc';
 import {
   calcRunLoad,
   canAddOrderToRun,
+  canCompleteRun,
+  canDispatchRun,
   canEditRun,
+  canMarkDelivered,
   canRemoveOrderFromRun,
   checkPayload,
+  countDelivered,
+  countOutForDelivery,
   sortByOrderNumber,
 } from '../utils/routeRuns';
 import { QUEUED_MESSAGE, writeErrorMessage } from '../utils/writeErrors';
@@ -31,6 +37,7 @@ export default function RouteRunDetailPage() {
 
   const [pendingOrderId, setPendingOrderId] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [confirming, setConfirming] = useState(null); // 'dispatch' | 'complete' | null
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
 
@@ -45,6 +52,9 @@ export default function RouteRunDetailPage() {
 
   const load = calcRunLoad(runOrders, run.payloadKg);
   const onRun = sortByOrderNumber(runOrders);
+  const outCount = countOutForDelivery(runOrders);
+  const deliveredCount = countDelivered(runOrders);
+  const readyCount = runOrders.filter((o) => o.status === ORDER_STATUS.ASSIGNED).length;
 
   async function act(order, write, successText) {
     setBusyId(order.id);
@@ -67,6 +77,31 @@ export default function RouteRunDetailPage() {
 
   function remove(order) {
     return act(order, () => unassignOrderFromRun(order, run, profile), `${order.orderNumber} removed.`);
+  }
+
+  function deliver(order) {
+    return act(order, () => markOrderDelivered(order, profile), `${order.orderNumber} marked delivered.`);
+  }
+
+  async function runAction(kind) {
+    setBusyId('run');
+    setActionError('');
+    setMessage('');
+    try {
+      if (kind === 'dispatch') {
+        const ids = runOrders.filter((o) => o.status !== ORDER_STATUS.CANCELLED).map((o) => o.id);
+        const moved = await dispatchRouteRun(run, ids, profile);
+        setMessage(`${run.routeName} dispatched. ${moved} order${moved === 1 ? '' : 's'} out for delivery.`);
+      } else {
+        await completeRouteRun(run, profile);
+        setMessage(`${run.routeName} completed.`);
+      }
+      setConfirming(null);
+    } catch (err) {
+      setActionError(writeErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
@@ -105,14 +140,71 @@ export default function RouteRunDetailPage() {
       )}
 
       <section className="rounded-lg border border-rime bg-white p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-cold">Orders on this run</h3>
-          {onRun.length > 0 && (
-            <Link to={`/orders?run=${run.id}`} className="text-sm font-semibold text-glacier underline">
-              Open in Orders
-            </Link>
-          )}
-        </div>
+        <h3 className="mb-2 text-lg font-bold text-cold">Delivery</h3>
+
+        {canDispatchRun(run, runOrders) && confirming !== 'dispatch' && (
+          <button type="button" className="btn btn-primary w-full" onClick={() => setConfirming('dispatch')} disabled={busyId !== null}>
+            Dispatch run
+          </button>
+        )}
+        {canEditRun(run) && !canDispatchRun(run, runOrders) && (
+          <p className="text-slate-600">Add at least one order to dispatch this run.</p>
+        )}
+        {confirming === 'dispatch' && (
+          <div role="alert" className="alert alert-info space-y-2">
+            <p>
+              Dispatch with {readyCount} order{readyCount === 1 ? '' : 's'}? They will move to Out for Delivery. After
+              dispatch the run can’t be changed.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-primary flex-1" onClick={() => runAction('dispatch')} disabled={busyId !== null}>
+                Dispatch
+              </button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => setConfirming(null)} disabled={busyId !== null}>
+                Back
+              </button>
+            </div>
+          </div>
+        )}
+
+        {canCompleteRun(run) && (
+          <div className="space-y-2">
+            <p className="text-slate-600">
+              {outCount} out for delivery · {deliveredCount} delivered
+            </p>
+            {confirming !== 'complete' ? (
+              <button type="button" className="btn btn-primary w-full" onClick={() => setConfirming('complete')} disabled={busyId !== null}>
+                Complete run
+              </button>
+            ) : (
+              <div role="alert" className="alert alert-info space-y-2">
+                <p>
+                  {outCount > 0
+                    ? `${outCount} order${outCount === 1 ? ' is' : 's are'} still out for delivery. Complete the run anyway?`
+                    : 'Complete this run?'}
+                </p>
+                <div className="flex gap-2">
+                  <button type="button" className="btn btn-primary flex-1" onClick={() => runAction('complete')} disabled={busyId !== null}>
+                    Complete
+                  </button>
+                  <button type="button" className="btn btn-secondary flex-1" onClick={() => setConfirming(null)} disabled={busyId !== null}>
+                    Back
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {run.status === 'Completed' && (
+          <p className="text-slate-600">
+            Completed · {deliveredCount} delivered{outCount > 0 ? ` · ${outCount} not delivered` : ''}
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-lg border border-rime bg-white p-4">
+        <h3 className="mb-2 text-lg font-bold text-cold">Orders on this run</h3>
         {onRun.length === 0 ? (
           <p className="text-slate-600">No orders yet.</p>
         ) : (
@@ -120,25 +212,32 @@ export default function RouteRunDetailPage() {
             {onRun.map((order) => {
               const cancelled = order.status === ORDER_STATUS.CANCELLED;
               return (
-                <li key={order.id} className={`flex items-center gap-3 py-2 ${cancelled ? 'opacity-60' : ''}`}>
-                  <Link to={`/orders/${order.id}`} className="min-w-0 flex-1">
-                    <p className={`truncate font-semibold ${cancelled ? 'line-through' : ''}`}>
-                      {order.orderNumber} · {order.customerName}
-                    </p>
-                    <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                      {formatWeight(order.totalWeight)}
-                      {cancelled && ' (not counted)'}
-                      <OrderStatusBadge status={order.status} />
-                    </p>
-                  </Link>
-                  {canRemoveOrderFromRun(order, run) && (
+                <li key={order.id} className={`py-2 ${cancelled ? 'opacity-60' : ''}`}>
+                  <div className="flex items-center gap-3">
+                    <Link to={`/orders/${order.id}`} className="min-w-0 flex-1">
+                      <p className={`truncate font-semibold ${cancelled ? 'line-through' : ''}`}>
+                        {order.orderNumber} · {order.customerName}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                        {formatWeight(order.totalWeight)}
+                        {cancelled && ' (not counted)'}
+                        <OrderStatusBadge status={order.status} />
+                      </p>
+                    </Link>
+                    {canRemoveOrderFromRun(order, run) && (
+                      <button type="button" className="btn btn-secondary shrink-0 px-3" onClick={() => remove(order)} disabled={busyId !== null}>
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {run.status === 'Dispatched' && canMarkDelivered(order) && (
                     <button
                       type="button"
-                      className="btn btn-secondary shrink-0 px-3"
-                      onClick={() => remove(order)}
+                      className="btn btn-primary mt-2 w-full"
+                      onClick={() => deliver(order)}
                       disabled={busyId !== null}
                     >
-                      Remove
+                      Mark delivered
                     </button>
                   )}
                 </li>
