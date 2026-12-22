@@ -21,6 +21,10 @@ import StaffPage from './pages/StaffPage';
 import StaffFormPage from './pages/StaffFormPage';
 import OrdersPage from './pages/OrdersPage';
 import OrderFormPage from './pages/OrderFormPage';
+import OrderDetailPage from './pages/OrderDetailPage';
+import RouteRunsPage from './pages/RouteRunsPage';
+import RouteRunFormPage from './pages/RouteRunFormPage';
+import RouteRunDetailPage from './pages/RouteRunDetailPage';
 
 // Routes for each page in PAGES (utils/access.js). Every route inherits that page's allowed roles.
 const PAGE_ROUTES = {
@@ -49,7 +53,14 @@ const PAGE_ROUTES = {
   orders: [
     { path: '/orders', element: <OrdersPage /> },
     { path: '/orders/new', element: <OrderFormPage /> },
+    { path: '/orders/:orderId', element: <OrderDetailPage /> },
     { path: '/orders/:orderId/edit', element: <OrderFormPage /> },
+  ],
+  routeRuns: [
+    { path: '/route-runs', element: <RouteRunsPage /> },
+    { path: '/route-runs/new', element: <RouteRunFormPage /> },
+    { path: '/route-runs/:runId', element: <RouteRunDetailPage /> },
+    { path: '/route-runs/:runId/edit', element: <RouteRunFormPage /> },
   ],
   staff: [
     { path: '/staff', element: <StaffPage /> },
@@ -60,7 +71,6 @@ const PAGE_ROUTES = {
 
 // Build step in which each remaining page is implemented.
 const PLANNED_STEP = {
-  routeRuns: 6,
   payments: 7,
 };
 

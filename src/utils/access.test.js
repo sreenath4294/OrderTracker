@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAccess, findPageByPath, isValidRole, pagesForRole, ROLES } from './access';
+import { canAccess, findPageByPath, isValidRole, pagesForRole, parentPath, ROLES } from './access';
 
 describe('isValidRole', () => {
   it('accepts admin and office', () => {
@@ -66,5 +66,13 @@ describe('findPageByPath', () => {
 
   it('returns undefined for unknown paths', () => {
     expect(findPageByPath('/unknown')).toBeUndefined();
+  });
+});
+
+describe('parentPath', () => {
+  it('goes one level up', () => {
+    expect(parentPath('/orders/abc/edit')).toBe('/orders/abc');
+    expect(parentPath('/orders/abc')).toBe('/orders');
+    expect(parentPath('/orders')).toBe('/');
   });
 });

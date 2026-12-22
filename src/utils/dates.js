@@ -28,3 +28,15 @@ export function formatDate(iso) {
     year: 'numeric',
   });
 }
+
+// Firestore Timestamp (or Date) -> "23 Dec, 10:15 am". Pending server times show as "Just now".
+export function formatDateTime(value) {
+  const date = value?.toDate ? value.toDate() : value instanceof Date ? value : null;
+  if (!date) return 'Just now';
+  return date.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}

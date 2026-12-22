@@ -46,3 +46,10 @@ export function findPageByPath(pathname) {
     .filter((page) => pathname === page.path || pathname.startsWith(`${page.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0];
 }
+
+// The page one level up: /orders/abc/edit -> /orders/abc, /orders/abc -> /orders, /orders -> /
+export function parentPath(pathname) {
+  const parts = pathname.split('/').filter(Boolean);
+  parts.pop();
+  return `/${parts.join('/')}`;
+}

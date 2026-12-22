@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, isValidISODate, todayISO } from './dates';
+import { formatDate, formatDateTime, isValidISODate, todayISO } from './dates';
 
 describe('dates', () => {
   it('gives today as YYYY-MM-DD in local time', () => {
@@ -16,5 +16,17 @@ describe('dates', () => {
   it('formats dates for display', () => {
     expect(formatDate('2026-12-22')).toBe('22 Dec 2026');
     expect(formatDate('')).toBe('');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('shows pending server times as Just now', () => {
+    expect(formatDateTime(null)).toBe('Just now');
+  });
+
+  it('formats Firestore timestamps', () => {
+    const text = formatDateTime({ toDate: () => new Date(2026, 11, 23, 10, 15) });
+    expect(text).toMatch(/23 Dec/);
+    expect(text).toMatch(/10:15/);
   });
 });

@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import CustomerPicker from '../components/CustomerPicker';
+import { setFlash } from '../components/FlashMessage';
 import OrderLineEditor from '../components/OrderLineEditor';
+import PayloadWarning from '../components/PayloadWarning';
 import SelectField from '../components/SelectField';
 import TextAreaField from '../components/TextAreaField';
 import TextField from '../components/TextField';
 import { useAuth } from '../hooks/useAuth';
 import { useCustomers } from '../hooks/useCustomers';
+import { useGoBack } from '../hooks/useGoBack';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useOrder } from '../hooks/useOrder';
 import { useProducts } from '../hooks/useProducts';
+import { useRouteRun } from '../hooks/useRouteRun';
 import { listsReady, useSettings } from '../hooks/useSettings';
 import { createOrder, updateOrder } from '../services/orderService';
 import { settleWrite } from '../services/writeTracker';
@@ -25,6 +29,7 @@ import {
   previewTotals,
   validateOrderForm,
 } from '../utils/orderForm';
+import { checkPayload } from '../utils/routeRuns';
 import { selectOptions } from '../utils/settingsLists';
 import { QUEUED_MESSAGE, writeErrorMessage } from '../utils/writeErrors';
 
@@ -33,12 +38,15 @@ export default function OrderFormPage() {
   const { orderId } = useParams();
   const isNew = !orderId;
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const online = useOnlineStatus();
   const { profile } = useAuth();
   const { order, loading: orderLoading } = useOrder(orderId);
   const { customers, loading: customersLoading } = useCustomers();
   const { products, loading: productsLoading } = useProducts();
   const { lists, loading: listsLoading } = useSettings();
+  const { run, orders: runOrders } = useRouteRun(order?.routeRunId ?? null);
+  const [overload, setOverload] = useState(null);
 
   const [values, setValues] = useState(isNew ? emptyOrderForm(todayISO()) : null);
   const [errors, setErrors] = useState({});
@@ -99,8 +107,9 @@ export default function OrderFormPage() {
     setValues((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }));
   }
 
-  async function save(andNew) {
+  async function save(andNew, payloadConfirmed = false) {
     clearMessages();
+    setOverload(null);
     const result = validateOrderForm(values, {
       customers,
       products,
@@ -118,7 +127,7 @@ export default function OrderFormPage() {
     setSaving(true);
     try {
       if (isNew) {
-        const { orderNumber } = await createOrder(result.data, profile);
+        const { id, orderNumber } = await createOrder(result.data, profile);
         if (andNew) {
           setValues(emptyOrderForm(values.deliveryDate));
           setErrors({});
@@ -128,20 +137,31 @@ export default function OrderFormPage() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
-        navigate('/orders', { replace: true, state: { flash: `${orderNumber} created.` } });
+        navigate(`/orders/${id}`, { replace: true, state: { flash: `${orderNumber} created.` } });
         return;
       }
 
       const changes = diffOrder(order, result.data);
+
+      // Same payload check as adding to a run: warn if the edit puts the run over its payload.
+      if (run && !payloadConfirmed) {
+        const check = checkPayload(runOrders, run.payloadKg, { ...order, totalWeight: result.data.totalWeight });
+        const before = checkPayload(runOrders, run.payloadKg, order);
+        if (check.exceeds && check.totalWeight > before.totalWeight) {
+          setOverload(check);
+          setSaving(false);
+          return;
+        }
+      }
+
       if (!changes.newValue) {
-        navigate('/orders', { replace: true, state: { flash: 'No changes to save.' } });
+        setFlash('No changes to save.');
+        goBack(`/orders/${order.id}`);
         return;
       }
       const outcome = await settleWrite(updateOrder(order, result.data, changes, profile));
-      navigate('/orders', {
-        replace: true,
-        state: { flash: outcome === 'saved' ? `${order.orderNumber} saved.` : QUEUED_MESSAGE },
-      });
+      setFlash(outcome === 'saved' ? `${order.orderNumber} saved.` : QUEUED_MESSAGE);
+      goBack(`/orders/${order.id}`);
     } catch (err) {
       setFormError(writeErrorMessage(err));
       setSaving(false);
@@ -231,6 +251,15 @@ export default function OrderFormPage() {
             {formError}
           </p>
         )}
+        {overload && (
+          <PayloadWarning
+            load={overload}
+            actionLabel="Save"
+            busy={saving}
+            onConfirm={() => save(false, true)}
+            onCancel={() => setOverload(null)}
+          />
+        )}
 
         {/* Live totals and actions stay visible at the bottom of the screen. */}
         <div
@@ -257,7 +286,7 @@ export default function OrderFormPage() {
                 Save &amp; New
               </button>
             ) : (
-              <button type="button" className="btn btn-secondary flex-1" onClick={() => navigate('/orders')} disabled={saving}>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => goBack(`/orders/${order.id}`)} disabled={saving}>
                 Cancel
               </button>
             )}

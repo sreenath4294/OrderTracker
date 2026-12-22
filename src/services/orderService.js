@@ -2,7 +2,10 @@ import {
   collection,
   doc,
   onSnapshot,
+  orderBy,
+  query,
   runTransaction,
+  where,
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
@@ -14,10 +17,37 @@ export const ORDERS_COLLECTION = 'orders';
 export const ACTIVITY_LOG = 'activityLog';
 const ORDER_COUNTER = doc(db, 'counters', 'orders');
 
+// Times saved with serverTimestamp() read as a local estimate until the server confirms them,
+// so new orders and log entries sort correctly straight away.
+const READ_OPTIONS = { serverTimestamps: 'estimate' };
+
+/**
+ * All orders, live.
+ * TEST VERSION: loads every order and filters on the device. For production volumes,
+ * query a date range instead (e.g. where('deliveryDate', '>=', from)).
+ */
 export function subscribeToOrders(onChange, onError) {
   return onSnapshot(
     collection(db, ORDERS_COLLECTION),
-    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, ...d.data(READ_OPTIONS) }))),
+    onError,
+  );
+}
+
+// Orders on one route run, live.
+export function subscribeToOrdersForRun(runId, onChange, onError) {
+  return onSnapshot(
+    query(collection(db, ORDERS_COLLECTION), where('routeRunId', '==', runId)),
+    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, ...d.data(READ_OPTIONS) }))),
+    onError,
+  );
+}
+
+// An order's activity log, newest first.
+export function subscribeToActivityLog(orderId, onChange, onError) {
+  return onSnapshot(
+    query(collection(db, ORDERS_COLLECTION, orderId, ACTIVITY_LOG), orderBy('timestamp', 'desc')),
+    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, ...d.data(READ_OPTIONS) }))),
     onError,
   );
 }
@@ -40,7 +70,7 @@ function logEntry(user, action, oldValue, newValue) {
 export function subscribeToOrder(orderId, onChange, onError) {
   return onSnapshot(
     doc(db, ORDERS_COLLECTION, orderId),
-    (snapshot) => onChange(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null),
+    (snapshot) => onChange(snapshot.exists() ? { id: snapshot.id, ...snapshot.data(READ_OPTIONS) } : null),
     onError,
   );
 }
@@ -112,5 +142,58 @@ export function updateOrder(order, data, changes, user) {
   });
   batch.set(doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)), logEntry(user, 'edit', changes.oldValue, changes.newValue));
 
+  return trackWrite(batch.commit());
+}
+
+/**
+ * Cancels an order with a reason (allowed at any status, even after delivery).
+ * The order stays in the history; cancelled orders are left out of route run loads.
+ * Works offline (batch).
+ */
+export function cancelOrder(order, reason, user) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ORDERS_COLLECTION, order.id), {
+    status: ORDER_STATUS.CANCELLED,
+    cancelReason: reason,
+    updatedBy: actor(user),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(
+    doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)),
+    logEntry(user, 'status', { status: order.status }, { status: ORDER_STATUS.CANCELLED, reason }),
+  );
+  return trackWrite(batch.commit());
+}
+
+function runSummary(run) {
+  return { routeRunId: run.id, routeName: run.routeName, date: run.date, vehicleName: run.vehicleName };
+}
+
+/**
+ * Puts an order on a route run: status becomes Assigned. Logged on the order.
+ * The payload warning is shown by the screen before calling this. Works offline (batch).
+ */
+export function assignOrderToRun(order, run, user) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ORDERS_COLLECTION, order.id), {
+    routeRunId: run.id,
+    status: ORDER_STATUS.ASSIGNED,
+    updatedBy: actor(user),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)), logEntry(user, 'assign', null, runSummary(run)));
+  return trackWrite(batch.commit());
+}
+
+/** Takes an order off its route run (before dispatch): status goes back to New. Logged on the order. */
+export function unassignOrderFromRun(order, run, user) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ORDERS_COLLECTION, order.id), {
+    routeRunId: null,
+    status: ORDER_STATUS.NEW,
+    updatedBy: actor(user),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)), logEntry(user, 'unassign', runSummary(run), null));
   return trackWrite(batch.commit());
 }

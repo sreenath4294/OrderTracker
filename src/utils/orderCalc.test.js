@@ -3,9 +3,11 @@ import {
   calcLine,
   calcOrderTotals,
   calcPaymentSummary,
+  canCancelOrder,
   canEditOrder,
   formatOrderNumber,
   ORDER_STATUS,
+  validateCancelReason,
 } from './orderCalc';
 
 describe('calcLine', () => {
@@ -88,5 +90,19 @@ describe('order numbers and editing', () => {
   it('allows editing unless cancelled', () => {
     expect(canEditOrder({ status: ORDER_STATUS.DELIVERED })).toBe(true);
     expect(canEditOrder({ status: ORDER_STATUS.CANCELLED })).toBe(false);
+  });
+});
+
+describe('cancelling', () => {
+  it('can cancel at any status, even after delivery, but not twice', () => {
+    expect(canCancelOrder({ status: ORDER_STATUS.DELIVERED })).toBe(true);
+    expect(canCancelOrder({ status: ORDER_STATUS.OUT_FOR_DELIVERY })).toBe(true);
+    expect(canCancelOrder({ status: ORDER_STATUS.CANCELLED })).toBe(false);
+  });
+
+  it('requires a reason', () => {
+    expect(validateCancelReason('  ')).toMatch(/Enter why/);
+    expect(validateCancelReason('x'.repeat(301))).toMatch(/300/);
+    expect(validateCancelReason('Shop closed')).toBe('');
   });
 });

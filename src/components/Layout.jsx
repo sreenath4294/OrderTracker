@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useGoBack } from '../hooks/useGoBack';
 import { SettingsProvider } from '../hooks/useSettings';
-import { findPageByPath, pagesForRole, ROLE_LABELS, ROLES } from '../utils/access';
+import { findPageByPath, pagesForRole, parentPath, ROLE_LABELS, ROLES } from '../utils/access';
 import AppLogo from './AppLogo';
 import OfflineBanner from './OfflineBanner';
 
@@ -33,7 +34,7 @@ function CloseIcon() {
 export default function Layout() {
   const { profile, logout } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const pages = pagesForRole(profile.role);
@@ -69,8 +70,8 @@ export default function Layout() {
               <button
                 type="button"
                 className="icon-btn hover:bg-cold-light"
-                onClick={() => navigate(currentPage.path)}
-                aria-label={`Back to ${currentPage.label}`}
+                onClick={() => goBack(parentPath(location.pathname))}
+                aria-label="Back"
               >
                 <BackIcon />
               </button>

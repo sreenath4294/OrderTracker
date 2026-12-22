@@ -13,6 +13,8 @@ export const ORDER_STATUS = Object.freeze({
   CANCELLED: 'Cancelled',
 });
 
+export const ORDER_STATUS_LIST = Object.freeze(Object.values(ORDER_STATUS));
+
 export const PAYMENT_STATUS = Object.freeze({
   UNPAID: 'Unpaid',
   PARTLY_PAID: 'Partly Paid',
@@ -69,6 +71,22 @@ export function formatOrderNumber(sequence) {
   return `ORD-${String(sequence).padStart(4, '0')}`;
 }
 
+export const PAYMENT_STATUS_LIST = Object.freeze(Object.values(PAYMENT_STATUS));
+
 export function canEditOrder(order) {
   return order.status !== ORDER_STATUS.CANCELLED;
+}
+
+// Agreed 2026-12-22: an order can be cancelled at any status, even after delivery.
+export function canCancelOrder(order) {
+  return order.status !== ORDER_STATUS.CANCELLED;
+}
+
+export const MAX_CANCEL_REASON = 300;
+
+export function validateCancelReason(reason) {
+  const text = String(reason ?? '').trim();
+  if (!text) return 'Enter why the order is being cancelled.';
+  if (text.length > MAX_CANCEL_REASON) return `Keep the reason to ${MAX_CANCEL_REASON} characters or fewer.`;
+  return '';
 }
