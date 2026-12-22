@@ -124,7 +124,7 @@ export default function RouteRunDetailPage() {
           <RunStatusBadge status={run.status} />
         </div>
         <p className="text-slate-600">
-          {formatDate(run.date)} · {run.vehicleName}
+          {formatDate(run.date)} · {run.vehicleName} · Driver: {run.driverName || 'not set'}
         </p>
       </header>
 
@@ -148,7 +148,7 @@ export default function RouteRunDetailPage() {
           </button>
         )}
         {canEditRun(run) && !canDispatchRun(run, runOrders) && (
-          <p className="text-slate-600">Add at least one order to dispatch this run.</p>
+          <p className="text-slate-600">Add a driver and at least one order to dispatch this run.</p>
         )}
         {confirming === 'dispatch' && (
           <div role="alert" className="alert alert-info space-y-2">

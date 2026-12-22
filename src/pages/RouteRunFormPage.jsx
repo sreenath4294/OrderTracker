@@ -9,6 +9,7 @@ import { useGoBack } from '../hooks/useGoBack';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useRouteRun } from '../hooks/useRouteRun';
 import { useRoutes } from '../hooks/useRoutes';
+import { useStaff } from '../hooks/useStaff';
 import { useVehicles } from '../hooks/useVehicles';
 import { createRouteRun, updateRouteRun } from '../services/routeRunService';
 import { formatWeight } from '../utils/format';
@@ -28,11 +29,12 @@ export default function RouteRunFormPage() {
   const { profile } = useAuth();
   const { routes, loading: routesLoading } = useRoutes();
   const { vehicles, loading: vehiclesLoading } = useVehicles();
+  const { staff, loading: staffLoading } = useStaff();
   const { run, orders: runOrders, loading: runLoading } = useRouteRun(runId ?? null);
 
   const presetDate = searchParams.get('date');
   const [values, setValues] = useState(
-    isNew ? { routeId: '', vehicleId: '', date: isValidISODate(presetDate ?? '') ? presetDate : todayISO() } : null,
+    isNew ? { routeId: '', vehicleId: '', driverId: '', date: isValidISODate(presetDate ?? '') ? presetDate : todayISO() } : null,
   );
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -43,7 +45,7 @@ export default function RouteRunFormPage() {
     if (!isNew && run && values === null) setValues(runToFormValues(run));
   }, [isNew, run, values]);
 
-  if (routesLoading || vehiclesLoading || (!isNew && runLoading)) return <p className="text-slate-600">Loading…</p>;
+  if (routesLoading || vehiclesLoading || staffLoading || (!isNew && runLoading)) return <p className="text-slate-600">Loading…</p>;
   if (!isNew && !run) return <p className="alert alert-error">This route run was not found.</p>;
   if (!isNew && !canEditRun(run)) return <p className="alert alert-info">Only Planned runs can be changed.</p>;
   if (values === null) return null;
@@ -57,6 +59,11 @@ export default function RouteRunFormPage() {
     label: `${v.name} · ${formatWeight(v.payloadKg)}${v.active === false ? ' (inactive)' : ''}`,
   }));
 
+  const driverOptions = sortByName(staff.filter((s) => s.active === true || s.id === run?.driverId)).map((s) => ({
+    value: s.id,
+    label: `${s.name || s.email}${s.active === true ? '' : ' (inactive)'}`,
+  }));
+
   function update(field, value) {
     setValues((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -65,7 +72,7 @@ export default function RouteRunFormPage() {
 
   async function save(confirmed) {
     setFormError('');
-    const { errors: found, data } = validateRunForm(values, { routes, vehicles, original: run });
+    const { errors: found, data } = validateRunForm(values, { routes, vehicles, staff, original: run });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -135,6 +142,17 @@ export default function RouteRunFormPage() {
           placeholder="Select a vehicle…"
           error={errors.vehicleId}
           hint="The same vehicle can be used on more than one run in a day."
+        />
+
+        <SelectField
+          id="run-driver"
+          label="Driver"
+          value={values.driverId}
+          onChange={(value) => update('driverId', value)}
+          options={driverOptions}
+          placeholder="Select a driver…"
+          error={errors.driverId}
+          hint="A staff member who will drive this vehicle on this run."
         />
 
         {!online && <p className="alert alert-info">Saving a route run needs a connection.</p>}

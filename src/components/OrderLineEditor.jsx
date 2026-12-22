@@ -4,21 +4,26 @@ import { sortByName } from '../utils/text';
 
 /**
  * One product line on the order form.
- * Box lines: quantity in boxes, weight locked to the product's fixed weight, price per box.
- * Bag lines: quantity in bags, weight per bag entered (required), price per kg.
+ * Boxes and fixed-weight bags: weight is locked to the product, priced per box or per bag.
+ * Weighed bags: weight per bag is entered, priced per kg.
  */
 export default function OrderLineEditor({ line, index, products, keepProductIds, errors = {}, onChange, onRemove, canRemove }) {
   const choices = sortByName(products.filter((p) => p.active !== false || keepProductIds.has(p.id)));
   const bags = choices.filter((p) => p.packType === 'bag');
   const boxes = choices.filter((p) => p.packType === 'box');
   const isBox = line.packType === 'box';
+  const isFixed = isBox || line.weighing === 'fixed';
   const { lineWeight, lineTotal } = previewLine(line);
   const id = (field) => `${line.key}-${field}`;
+
+  const countLabel = isBox ? 'Boxes' : 'Bags';
+  const weightLabel = isBox ? 'Kg per box' : 'Kg per bag';
+  const priceLabel = isBox ? '₹ per box' : line.weighing === 'fixed' ? '₹ per bag' : '₹ per kg';
 
   function selectProduct(productId) {
     const product = products.find((p) => p.id === productId);
     if (product) onChange(applyProductToLine(line, product));
-    else onChange({ ...line, productId: '', productName: '', packType: '', weightPerUnit: '', unitPrice: '' });
+    else onChange({ ...line, productId: '', productName: '', packType: '', weighing: '', weightPerUnit: '', unitPrice: '' });
   }
 
   function set(field, value) {
@@ -47,17 +52,18 @@ export default function OrderLineEditor({ line, index, products, keepProductIds,
       >
         <option value="">Select a product…</option>
         {bags.length > 0 && (
-          <optgroup label="Bags (price per kg)">
+          <optgroup label="Bags">
             {bags.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
+                {p.bagWeight === 'fixed' ? ' (fixed weight)' : ''}
                 {p.active === false ? ' (inactive)' : ''}
               </option>
             ))}
           </optgroup>
         )}
         {boxes.length > 0 && (
-          <optgroup label="Boxes (price per box)">
+          <optgroup label="Boxes">
             {boxes.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -74,7 +80,7 @@ export default function OrderLineEditor({ line, index, products, keepProductIds,
           <div className="mt-3 grid grid-cols-3 gap-2">
             <div>
               <label htmlFor={id('qty')} className="field-label">
-                {isBox ? 'Boxes' : 'Bags'}
+                {countLabel}
               </label>
               <input
                 id={id('qty')}
@@ -87,22 +93,22 @@ export default function OrderLineEditor({ line, index, products, keepProductIds,
             </div>
             <div>
               <label htmlFor={id('weight')} className="field-label">
-                {isBox ? 'Kg per box' : 'Kg per bag'}
+                {weightLabel}
               </label>
               <input
                 id={id('weight')}
                 inputMode="decimal"
                 autoComplete="off"
-                className={`field-input ${errors.weightPerUnit ? 'field-input-error' : ''} ${isBox ? 'bg-frost text-slate-600' : ''}`}
+                className={`field-input ${errors.weightPerUnit ? 'field-input-error' : ''} ${isFixed ? 'bg-frost text-slate-600' : ''}`}
                 value={line.weightPerUnit}
                 onChange={(e) => set('weightPerUnit', e.target.value)}
-                readOnly={isBox}
-                aria-readonly={isBox}
+                readOnly={isFixed}
+                aria-readonly={isFixed}
               />
             </div>
             <div>
               <label htmlFor={id('price')} className="field-label">
-                {isBox ? '₹ per box' : '₹ per kg'}
+                {priceLabel}
               </label>
               <input
                 id={id('price')}
@@ -119,7 +125,7 @@ export default function OrderLineEditor({ line, index, products, keepProductIds,
               {message}
             </p>
           ))}
-          {isBox && <p className="field-hint">Box weight is fixed for this product.</p>}
+          {isFixed && <p className="field-hint">The weight is fixed for this product.</p>}
 
           <p className="mt-2 flex justify-between border-t border-rime pt-2 text-sm">
             <span className="text-slate-600">{formatWeight(lineWeight)}</span>

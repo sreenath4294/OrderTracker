@@ -42,6 +42,7 @@ function decimalMessage(error, { required, example, field }) {
 export const EMPTY_PRODUCT_FORM = Object.freeze({
   name: '',
   packType: PACK_TYPES.BAG,
+  bagWeight: 'variable',
   fixedWeight: '',
   price: '',
 });
@@ -50,6 +51,7 @@ export function productToFormValues(product) {
   return {
     name: product.name ?? '',
     packType: product.packType === PACK_TYPES.BOX ? PACK_TYPES.BOX : PACK_TYPES.BAG,
+    bagWeight: product.bagWeight === 'fixed' ? 'fixed' : 'variable',
     fixedWeight: product.fixedWeight != null ? String(product.fixedWeight) : '',
     price: product.price != null ? String(product.price) : '',
   };
@@ -57,8 +59,9 @@ export function productToFormValues(product) {
 
 /**
  * Validates the product form.
+ * Boxes and fixed-weight bags need a fixed weight. Fixed-weight bags are priced per bag; boxes per box;
+ * variable bags per kg.
  * otherProducts: all products, used to block duplicate names. currentId: the product being edited.
- * Returns { errors, data }. data is only meaningful when errors is empty.
  */
 export function validateProduct(values, otherProducts = [], currentId = null) {
   const errors = {};
@@ -81,12 +84,17 @@ export function validateProduct(values, otherProducts = [], currentId = null) {
     errors.packType = 'Choose Bag or Box.';
   }
 
+  const isBox = packType === PACK_TYPES.BOX;
+  const isBag = packType === PACK_TYPES.BAG;
+  const bagWeight = isBag ? (values.bagWeight === 'fixed' ? 'fixed' : 'variable') : null;
+  const hasFixedWeight = isBox || (isBag && bagWeight === 'fixed');
+
   let fixedWeight = null;
-  if (packType === PACK_TYPES.BOX) {
+  if (hasFixedWeight) {
     const parsed = parsePositiveDecimal(values.fixedWeight);
     if (parsed.error) {
       errors.fixedWeight = decimalMessage(parsed.error, {
-        required: 'Enter the weight of one box.',
+        required: isBox ? 'Enter the weight of one box.' : 'Enter the weight of one bag.',
         example: '5 or 2.5',
         field: 'Weight',
       });
@@ -105,7 +113,7 @@ export function validateProduct(values, otherProducts = [], currentId = null) {
     });
   }
 
-  return { errors, data: { name, packType, fixedWeight, price } };
+  return { errors, data: { name, packType, bagWeight, fixedWeight, price } };
 }
 
 // ---------- Customers ----------

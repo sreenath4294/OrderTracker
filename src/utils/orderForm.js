@@ -16,6 +16,7 @@ export function emptyLine() {
     productName: '',
     packType: '',
     quantity: '',
+    weighing: '',
     weightPerUnit: '',
     unitPrice: '',
   };
@@ -28,12 +29,15 @@ export function emptyLine() {
  */
 export function applyProductToLine(line, product) {
   const isBox = product.packType === 'box';
+  const weighing = product.packType === 'bag' ? (product.bagWeight === 'fixed' ? 'fixed' : 'variable') : '';
+  const fixed = isBox || weighing === 'fixed';
   return {
     ...line,
     productId: product.id,
     productName: product.name,
     packType: product.packType,
-    weightPerUnit: isBox ? String(product.fixedWeight ?? '') : '',
+    weighing,
+    weightPerUnit: fixed ? String(product.fixedWeight ?? '') : '',
     unitPrice: String(product.price ?? ''),
   };
 }
@@ -53,6 +57,7 @@ export function orderToFormValues(order) {
       productId: item.productId,
       productName: item.productName,
       packType: item.packType,
+      weighing: item.weighing ?? '',
       quantity: String(item.quantity ?? ''),
       weightPerUnit: String(item.weightPerUnit ?? ''),
       unitPrice: String(item.unitPrice ?? ''),
@@ -61,26 +66,22 @@ export function orderToFormValues(order) {
 }
 
 // Lenient numbers for the live totals while the user is still typing.
-export function previewLine(line) {
-  return calcLine({
+function lenientLine(line) {
+  return {
     packType: line.packType,
+    weighing: line.weighing,
     quantity: Number.parseInt(line.quantity, 10) || 0,
     weightPerUnit: Number(String(line.weightPerUnit).replace(/,/g, '')) || 0,
     unitPrice: Number(String(line.unitPrice).replace(/,/g, '')) || 0,
-  });
+  };
+}
+
+export function previewLine(line) {
+  return calcLine(lenientLine(line));
 }
 
 export function previewTotals(lines) {
-  return calcOrderTotals(
-    lines
-      .filter((line) => line.productId)
-      .map((line) => ({
-        packType: line.packType,
-        quantity: Number.parseInt(line.quantity, 10) || 0,
-        weightPerUnit: Number(String(line.weightPerUnit).replace(/,/g, '')) || 0,
-        unitPrice: Number(String(line.unitPrice).replace(/,/g, '')) || 0,
-      })),
-  );
+  return calcOrderTotals(lines.filter((line) => line.productId).map(lenientLine));
 }
 
 function parseQuantity(raw) {
@@ -139,16 +140,17 @@ export function validateOrderForm(values, { customers = [], products = [], payme
     const quantity = parseQuantity(line.quantity);
     if (quantity.error) lineError.quantity = quantity.error;
 
+    const fixed = line.packType === 'box' || line.weighing === 'fixed';
     let weightPerUnit = Number(line.weightPerUnit);
-    if (line.packType === 'bag') {
+    if (line.packType === 'bag' && !fixed) {
       const parsed = parsePositiveDecimal(line.weightPerUnit);
       if (parsed.error) {
         lineError.weightPerUnit = parsed.error === 'required' ? 'Enter the weight of one bag.' : DECIMAL_MESSAGES[parsed.error];
       } else {
         weightPerUnit = parsed.value;
       }
-    } else if (line.packType === 'box' && !(weightPerUnit > 0)) {
-      lineError.weightPerUnit = 'This box product has no fixed weight. Fix it in Products.';
+    } else if (fixed && !(weightPerUnit > 0)) {
+      lineError.weightPerUnit = 'This product has no fixed weight. Fix it in Products.';
     }
 
     const price = parsePositiveDecimal(line.unitPrice);
@@ -163,6 +165,7 @@ export function validateOrderForm(values, { customers = [], products = [], payme
       productId: line.productId,
       productName: line.productName,
       packType: line.packType,
+      weighing: line.packType === 'bag' ? (fixed ? 'fixed' : 'variable') : null,
       quantity: quantity.value,
       weightPerUnit,
       unitPrice: price.value,

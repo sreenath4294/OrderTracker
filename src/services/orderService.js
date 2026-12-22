@@ -300,3 +300,18 @@ export function markOrderDelivered(order, user) {
   );
   return trackWrite(batch.commit());
 }
+
+/** Manual status change by office or admin. The reason is stored in the activity log. Works offline (batch). */
+export function changeOrderStatus(order, status, reason, user) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ORDERS_COLLECTION, order.id), {
+    status,
+    updatedBy: actor(user),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(
+    doc(collection(db, ORDERS_COLLECTION, order.id, ACTIVITY_LOG)),
+    logEntry(user, 'status', { status: order.status }, { status, reason }),
+  );
+  return trackWrite(batch.commit());
+}

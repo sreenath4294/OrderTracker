@@ -41,7 +41,7 @@ describe('validateProduct', () => {
       existing,
     );
     expect(hasErrors(errors)).toBe(false);
-    expect(data).toEqual({ name: 'Prawns', packType: 'bag', fixedWeight: null, price: 450 });
+    expect(data).toEqual({ name: 'Prawns', packType: 'bag', bagWeight: 'variable', fixedWeight: null, price: 450 });
   });
 
   it('requires a fixed weight for a box product', () => {
@@ -70,6 +70,7 @@ describe('validateProduct', () => {
     expect(productToFormValues({ name: 'Fries', packType: 'box', fixedWeight: 2.5, price: 900 })).toEqual({
       name: 'Fries',
       packType: 'box',
+      bagWeight: 'variable',
       fixedWeight: '2.5',
       price: '900',
     });
@@ -217,5 +218,15 @@ describe('staff validation', () => {
   it('stops admins from changing their own access', () => {
     expect(canChangeAccess('me', 'me')).toBe(false);
     expect(canChangeAccess('me', 'someone')).toBe(true);
+  });
+});
+
+describe('fixed-weight bags', () => {
+  it('needs a fixed weight and keeps it', () => {
+    const missing = validateProduct({ name: 'Ghee 1kg', packType: 'bag', bagWeight: 'fixed', fixedWeight: '', price: '90' });
+    expect(missing.errors.fixedWeight).toBe('Enter the weight of one bag.');
+    const ok = validateProduct({ name: 'Ghee 1kg', packType: 'bag', bagWeight: 'fixed', fixedWeight: '1', price: '90' });
+    expect(hasErrors(ok.errors)).toBe(false);
+    expect(ok.data).toEqual({ name: 'Ghee 1kg', packType: 'bag', bagWeight: 'fixed', fixedWeight: 1, price: 90 });
   });
 });

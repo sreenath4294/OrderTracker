@@ -3,6 +3,7 @@
 import { formatDate } from './dates';
 import { formatCurrency, formatCurrencyPrecise, formatWeight } from './format';
 import { itemLabel } from './settingsLists';
+import { priceUnitSuffix } from './productPricing';
 
 const ACTION_TITLES = {
   create: 'Created',
@@ -24,8 +25,8 @@ const FIELD_LABELS = {
 };
 
 export function describeItem(item) {
-  const each = item.packType === 'bag' ? ` × ${formatWeight(item.weightPerUnit)}` : '';
-  const unit = item.packType === 'box' ? '/box' : '/kg';
+  const each = item.packType === 'bag' && item.weighing !== 'fixed' ? ` × ${formatWeight(item.weightPerUnit)}` : '';
+  const unit = `/${priceUnitSuffix(item.packType, item.weighing)}`;
   return `${item.productName} ${item.quantity}${each} @ ${formatCurrencyPrecise(item.unitPrice)}${unit}`;
 }
 

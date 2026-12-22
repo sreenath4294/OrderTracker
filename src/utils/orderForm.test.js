@@ -60,6 +60,7 @@ describe('validateOrderForm', () => {
       productId: 'p-bag',
       productName: 'Chicken nuggets',
       packType: 'bag',
+      weighing: 'variable',
       quantity: 3,
       weightPerUnit: 2.35,
       unitPrice: 187.5,
@@ -130,5 +131,17 @@ describe('diffOrder', () => {
 
   it('returns nulls when nothing changed', () => {
     expect(diffOrder({ notes: 'x' }, { notes: 'x' })).toEqual({ oldValue: null, newValue: null });
+  });
+});
+
+describe('fixed-weight bags on an order', () => {
+  it('locks the weight, prices per bag and needs no weight entry', () => {
+    const ghee = { id: 'p-ghee', name: 'Ghee 1kg bag', packType: 'bag', bagWeight: 'fixed', fixedWeight: 1, price: 90, active: true };
+    const filled = applyProductToLine(emptyLine(), ghee);
+    expect(filled).toMatchObject({ weighing: 'fixed', weightPerUnit: '1', unitPrice: '90' });
+    const result = validateOrderForm(baseValues([{ ...filled, quantity: '3' }]), { ...context, products: [...products, ghee] });
+    expect(orderFormHasErrors(result)).toBe(false);
+    expect(result.data.items[0]).toMatchObject({ weighing: 'fixed', lineWeight: 3, lineTotal: 270 });
+    expect(result.data.totalAmount).toBe(270);
   });
 });

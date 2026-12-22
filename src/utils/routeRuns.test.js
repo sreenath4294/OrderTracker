@@ -96,9 +96,14 @@ describe('sorting and keys', () => {
 describe('validateRunForm', () => {
   const routes = [{ id: 'r1', name: 'Ameerpet route', active: true }, { id: 'r2', name: 'Old', active: false }];
   const vehicles = [{ id: 'v1', name: 'Van 1', payloadKg: 1500, active: true }];
+  const staff = [
+    { id: 'd1', name: 'Ravi', email: 'ravi@x.com', active: true },
+    { id: 'd2', name: 'Gone', email: 'gone@x.com', active: false },
+  ];
+  const full = { routeId: 'r1', date: '2026-12-23', vehicleId: 'v1', driverId: 'd1' };
 
-  it('builds run data with denormalised names and payload', () => {
-    const { errors, data } = validateRunForm({ routeId: 'r1', date: '2026-12-23', vehicleId: 'v1' }, { routes, vehicles });
+  it('builds run data with denormalised names, payload and driver', () => {
+    const { errors, data } = validateRunForm(full, { routes, vehicles, staff });
     expect(errors).toEqual({});
     expect(data).toEqual({
       routeId: 'r1',
@@ -107,22 +112,26 @@ describe('validateRunForm', () => {
       vehicleId: 'v1',
       vehicleName: 'Van 1',
       payloadKg: 1500,
+      driverId: 'd1',
+      driverName: 'Ravi',
     });
   });
 
-  it('requires route, date and vehicle, and blocks inactive routes on new runs', () => {
-    expect(Object.keys(validateRunForm({}, { routes, vehicles }).errors).sort()).toEqual(['date', 'routeId', 'vehicleId']);
-    expect(validateRunForm({ routeId: 'r2', date: '2026-12-23', vehicleId: 'v1' }, { routes, vehicles }).errors.routeId).toBeDefined();
+  it('requires route, date, vehicle and driver, and blocks inactive routes and staff on new runs', () => {
+    expect(Object.keys(validateRunForm({}, { routes, vehicles, staff }).errors).sort()).toEqual(['date', 'driverId', 'routeId', 'vehicleId']);
+    expect(validateRunForm({ ...full, routeId: 'r2' }, { routes, vehicles, staff }).errors.routeId).toBeDefined();
+    expect(validateRunForm({ ...full, driverId: 'd2' }, { routes, vehicles, staff }).errors.driverId).toBeDefined();
     expect(
-      validateRunForm({ routeId: 'r2', date: '2026-12-23', vehicleId: 'v1' }, { routes, vehicles, original: { routeId: 'r2' } }).errors,
+      validateRunForm({ ...full, routeId: 'r2', driverId: 'd2' }, { routes, vehicles, staff, original: { routeId: 'r2', driverId: 'd2' } }).errors,
     ).toEqual({});
   });
 });
 
 describe('delivery rules', () => {
   it('dispatches a Planned run only when an order is Assigned', () => {
-    expect(canDispatchRun({ status: 'Planned' }, [{ status: 'Assigned' }])).toBe(true);
-    expect(canDispatchRun({ status: 'Planned' }, [{ status: 'Cancelled' }])).toBe(false);
+    expect(canDispatchRun({ status: 'Planned', driverId: 'd1' }, [{ status: 'Assigned' }])).toBe(true);
+    expect(canDispatchRun({ status: 'Planned', driverId: 'd1' }, [{ status: 'Cancelled' }])).toBe(false);
+    expect(canDispatchRun({ status: 'Planned' }, [{ status: 'Assigned' }])).toBe(false);
     expect(canDispatchRun({ status: 'Dispatched' }, [{ status: 'Assigned' }])).toBe(false);
   });
 

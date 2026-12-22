@@ -121,6 +121,7 @@ export async function dispatchRouteRun(run, orderIds, user) {
     const runSnap = await transaction.get(runRef);
     if (!runSnap.exists()) throw userError('This run no longer exists.');
     if (runSnap.data().status !== RUN_STATUS.PLANNED) throw userError('This run has already been dispatched.');
+    if (!runSnap.data().driverId) throw userError('Choose a driver before dispatching.');
 
     const orderSnaps = await Promise.all(orderRefs.map((ref) => transaction.get(ref)));
     let moved = 0;

@@ -28,16 +28,18 @@ const cleanAmount = (value) => roundTo(value, 4);
 
 /**
  * One order line.
- * Box: weightPerUnit is the product's fixed weight; lineTotal = quantity × price per box.
- * Bag: weightPerUnit is entered per bag; lineTotal = lineWeight × price per kg.
+ * Box and fixed-weight bag: weightPerUnit is the fixed weight; lineTotal = quantity × price per unit.
+ * Weighed bag: weightPerUnit is entered per bag; lineTotal = lineWeight × price per kg.
  */
-export function calcLine({ packType, quantity, weightPerUnit, unitPrice }) {
+export function calcLine({ packType, weighing, quantity, weightPerUnit, unitPrice }) {
   const qty = Number(quantity) || 0;
   const weight = Number(weightPerUnit) || 0;
   const price = Number(unitPrice) || 0;
 
   const lineWeight = cleanWeight(qty * weight);
-  const lineTotal = packType === 'box' ? cleanAmount(qty * price) : cleanAmount(lineWeight * price);
+  // Priced per kg only for weighed bags; boxes and fixed-weight bags are priced per unit.
+  const perKg = packType === 'bag' && weighing !== 'fixed';
+  const lineTotal = perKg ? cleanAmount(lineWeight * price) : cleanAmount(qty * price);
   return { lineWeight, lineTotal };
 }
 
@@ -87,6 +89,17 @@ export const MAX_CANCEL_REASON = 300;
 export function validateCancelReason(reason) {
   const text = String(reason ?? '').trim();
   if (!text) return 'Enter why the order is being cancelled.';
+  if (text.length > MAX_CANCEL_REASON) return `Keep the reason to ${MAX_CANCEL_REASON} characters or fewer.`;
+  return '';
+}
+
+// Manual status change (office and admin). Cancelling uses its own flow.
+export function validateStatusChange(current, next, reason) {
+  if (!ORDER_STATUS_LIST.includes(next)) return 'Choose a status.';
+  if (next === ORDER_STATUS.CANCELLED) return 'Use Cancel order to cancel an order.';
+  if (next === current) return 'The order already has this status.';
+  const text = String(reason ?? '').trim();
+  if (!text) return 'Enter a reason for the change.';
   if (text.length > MAX_CANCEL_REASON) return `Keep the reason to ${MAX_CANCEL_REASON} characters or fewer.`;
   return '';
 }

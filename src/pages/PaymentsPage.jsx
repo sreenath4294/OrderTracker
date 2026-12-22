@@ -1,28 +1,25 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import EmptyState from '../components/EmptyState';
 import SelectField from '../components/SelectField';
 import TextField from '../components/TextField';
 import { useCustomers } from '../hooks/useCustomers';
-import { usePayments } from '../hooks/usePayments';
+import { useOrders } from '../hooks/useOrders';
 import { useSettings } from '../hooks/useSettings';
 import { formatDate } from '../utils/dates';
 import { formatCurrency } from '../utils/format';
-import { filterPayments, parsePaymentFilters, sortPayments, sumAmount } from '../utils/payments';
-import { itemLabel } from '../utils/settingsLists';
+import { groupOrdersByPaymentStatus, parsePaymentFilters } from '../utils/payments';
 import { sortByName } from '../utils/text';
 
-// All payments received, with filters kept in the URL. Latest payment first.
+// Orders grouped by payment status: Paid, Partly paid, Unpaid. Filters are kept in the URL.
 export default function PaymentsPage() {
-  const { payments, loading, error } = usePayments();
+  const { orders, loading, error } = useOrders();
   const { customers } = useCustomers();
   const { lists } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const modeIds = useMemo(() => lists.paymentModes.map((m) => m.id), [lists.paymentModes]);
   const filters = useMemo(() => parsePaymentFilters(searchParams, modeIds), [searchParams, modeIds]);
-  const visible = useMemo(() => sortPayments(filterPayments(payments, filters)), [payments, filters]);
-  const total = sumAmount(visible);
+  const sections = useMemo(() => groupOrdersByPaymentStatus(orders, filters), [orders, filters]);
 
   const modeOptions = lists.paymentModes.map((m) => ({ value: m.id, label: m.label }));
   const customerOptions = sortByName(customers).map((c) => ({
@@ -36,12 +33,12 @@ export default function PaymentsPage() {
   }
 
   return (
-    <section>
+    <section className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <TextField id="pay-filter-date" label="Date" type="date" value={filters.date} onChange={(e) => setFilter('date', e.target.value)} />
+        <TextField id="pay-filter-date" label="Delivery date" type="date" value={filters.date} onChange={(e) => setFilter('date', e.target.value)} />
         <SelectField
           id="pay-filter-mode"
-          label="Mode"
+          label="Payment mode"
           value={filters.mode}
           onChange={(value) => setFilter('mode', value)}
           options={modeOptions}
@@ -57,35 +54,46 @@ export default function PaymentsPage() {
         />
       </div>
 
-      {error && <p className="alert alert-error mt-4">{error}</p>}
+      {error && <p className="alert alert-error">{error}</p>}
+      {loading && <p className="text-slate-600">Loading orders…</p>}
 
-      {loading ? (
-        <p className="mt-6 text-slate-600">Loading payments…</p>
-      ) : visible.length === 0 ? (
-        <EmptyState>{payments.length === 0 ? 'No payments recorded yet.' : 'No payments match these filters.'}</EmptyState>
-      ) : (
-        <>
-          <p className="mt-4 text-sm text-slate-600">
-            {visible.length} payment{visible.length === 1 ? '' : 's'} · total <strong className="text-ink">{formatCurrency(total)}</strong>
-          </p>
-          <ul className="list-card mt-2">
-            {visible.map((payment) => (
-              <li key={payment.id}>
-                <Link to={`/orders/${payment.orderId}`} className="list-row">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{payment.customerName}</p>
-                    <p className="text-sm text-slate-600">
-                      {formatDate(payment.date)} · {itemLabel(lists.paymentModes, payment.mode)}
-                      {payment.automatic ? ' · automatic' : ''}
-                    </p>
-                  </div>
-                  <p className="shrink-0 font-semibold">{formatCurrency(payment.amount)}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {!loading &&
+        sections.map((section) => (
+          <section key={section.key} className="rounded-lg border border-rime bg-white">
+            <header className="flex items-baseline justify-between gap-2 border-b border-rime px-4 py-3">
+              <h3 className="text-lg font-bold text-cold">{section.label}</h3>
+              <span className="text-sm text-slate-600">
+                {section.orders.length} order{section.orders.length === 1 ? '' : 's'} · balance{' '}
+                <strong className="text-ink">{formatCurrency(section.balance)}</strong>
+              </span>
+            </header>
+            {section.orders.length === 0 ? (
+              <p className="px-4 py-3 text-slate-600">No orders.</p>
+            ) : (
+              <ul className="divide-y divide-rime">
+                {section.orders.map((order) => (
+                  <li key={order.id}>
+                    <Link to={`/orders/${order.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-frost">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">
+                          {order.orderNumber} · {order.customerName}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          {formatDate(order.deliveryDate)} · paid {formatCurrency(order.amountPaid)} of{' '}
+                          {formatCurrency(order.totalAmount)}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right font-semibold">
+                        {formatCurrency(Math.max(order.balanceDue, 0))}
+                        <span className="block text-xs font-normal text-slate-600">balance</span>
+                      </p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
     </section>
   );
 }

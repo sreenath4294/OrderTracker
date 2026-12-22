@@ -86,14 +86,14 @@ export function sortRuns(runs) {
 export const EMPTY_RUN_FORM = Object.freeze({ routeId: '', date: '', vehicleId: '' });
 
 export function runToFormValues(run) {
-  return { routeId: run.routeId ?? '', date: run.date ?? '', vehicleId: run.vehicleId ?? '' };
+  return { routeId: run.routeId ?? '', date: run.date ?? '', vehicleId: run.vehicleId ?? '', driverId: run.driverId ?? '' };
 }
 
 /**
  * Validates the run form. original: the run being edited (its route and vehicle stay allowed if deactivated).
  * Returns { errors, data } with denormalised names and payload.
  */
-export function validateRunForm(values, { routes = [], vehicles = [], original = null } = {}) {
+export function validateRunForm(values, { routes = [], vehicles = [], staff = [], original = null } = {}) {
   const errors = {};
   const route = routes.find((r) => r.id === values.routeId);
   const vehicle = vehicles.find((v) => v.id === values.vehicleId);
@@ -109,6 +109,12 @@ export function validateRunForm(values, { routes = [], vehicles = [], original =
     errors.vehicleId = 'This vehicle is not available.';
   }
 
+  const driver = staff.find((s) => s.id === values.driverId);
+  if (!values.driverId) errors.driverId = 'Choose the driver.';
+  else if (!driver || (driver.active !== true && driver.id !== original?.driverId)) {
+    errors.driverId = 'This staff member is not available.';
+  }
+
   return {
     errors,
     data: {
@@ -118,6 +124,8 @@ export function validateRunForm(values, { routes = [], vehicles = [], original =
       vehicleId: values.vehicleId,
       vehicleName: vehicle?.name ?? '',
       payloadKg: Number(vehicle?.payloadKg) || 0,
+      driverId: values.driverId,
+      driverName: driver?.name || driver?.email || '',
     },
   };
 }
@@ -126,7 +134,7 @@ export function validateRunForm(values, { routes = [], vehicles = [], original =
 
 // Dispatch needs a Planned run with at least one order ready to go (Assigned).
 export function canDispatchRun(run, orders) {
-  return run.status === RUN_STATUS.PLANNED && orders.some((o) => o.status === ORDER_STATUS.ASSIGNED);
+  return run.status === RUN_STATUS.PLANNED && Boolean(run.driverId) && orders.some((o) => o.status === ORDER_STATUS.ASSIGNED);
 }
 
 export function canCompleteRun(run) {

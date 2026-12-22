@@ -5,6 +5,7 @@ import { isValidISODate } from './dates';
 import { roundMoney } from './numbers';
 import { parsePositiveDecimal } from './validation';
 import { findItem, PAID_MODE_ID } from './settingsLists';
+import { PAYMENT_STATUS } from './orderCalc';
 
 export const PAYMENTS_COLLECTION = 'payments';
 export const MAX_PAYMENT_NOTE = 300;
@@ -105,4 +106,28 @@ export function calcCustomerAccount(orders, payments) {
     outstanding: Math.max(0, net),
     credit: Math.max(0, roundMoney(-net)),
   };
+}
+
+// Payments page: orders grouped by payment status (Paid, Partly paid, Unpaid). Cancelled orders are left out.
+export const PAYMENT_SECTIONS = Object.freeze([
+  { key: PAYMENT_STATUS.PAID, label: 'Paid' },
+  { key: PAYMENT_STATUS.PARTLY_PAID, label: 'Partly paid' },
+  { key: PAYMENT_STATUS.UNPAID, label: 'Unpaid' },
+]);
+
+export function groupOrdersByPaymentStatus(orders, filters) {
+  const visible = orders.filter(
+    (o) =>
+      o.status !== CANCELLED &&
+      (!filters.date || o.deliveryDate === filters.date) &&
+      (!filters.mode || o.paymentMode === filters.mode) &&
+      (!filters.customer || o.customerId === filters.customer),
+  );
+  return PAYMENT_SECTIONS.map((section) => {
+    const list = visible
+      .filter((o) => o.paymentStatus === section.key)
+      .sort((a, b) => String(b.deliveryDate ?? '').localeCompare(String(a.deliveryDate ?? '')));
+    const balance = roundMoney(list.reduce((sum, o) => sum + Math.max(Number(o.balanceDue) || 0, 0), 0));
+    return { ...section, orders: list, balance };
+  });
 }

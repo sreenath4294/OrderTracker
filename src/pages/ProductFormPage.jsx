@@ -5,18 +5,26 @@ import TextField from '../components/TextField';
 import { useProducts } from '../hooks/useProducts';
 import { createProduct, setProductActive, updateProduct } from '../services/productService';
 import { settleWrite } from '../services/writeTracker';
+import { formatDate, todayISO } from '../utils/dates';
 import {
-  EMPTY_PRODUCT_FORM,
-  hasErrors,
-  PACK_TYPES,
-  productToFormValues,
-  validateProduct,
-} from '../utils/validation';
+  currentPrice,
+  priceHistoryOf,
+  priceUnitText,
+  upcomingPrices,
+  validateEffectiveFrom,
+  withScheduledPrice,
+} from '../utils/productPricing';
+import { EMPTY_PRODUCT_FORM, hasErrors, PACK_TYPES, productToFormValues, validateProduct } from '../utils/validation';
 import { QUEUED_MESSAGE, writeErrorMessage } from '../utils/writeErrors';
 
 const PACK_OPTIONS = [
   { value: PACK_TYPES.BAG, label: 'Bag' },
   { value: PACK_TYPES.BOX, label: 'Box' },
+];
+
+const WEIGHT_OPTIONS = [
+  { value: 'fixed', label: 'Fixed weight' },
+  { value: 'variable', label: 'Varies' },
 ];
 
 // Add (/products/new) or edit (/products/:productId) a product.
@@ -26,23 +34,31 @@ export default function ProductFormPage() {
   const navigate = useNavigate();
   const { products, loading } = useProducts();
   const product = isNew ? null : products.find((p) => p.id === productId);
+  const today = todayISO();
 
-  const [values, setValues] = useState(isNew ? { ...EMPTY_PRODUCT_FORM } : null);
+  const [values, setValues] = useState(isNew ? { ...EMPTY_PRODUCT_FORM, effectiveFrom: today } : null);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Fill the form once the product has loaded. Later live changes do not overwrite what is being typed.
   useEffect(() => {
-    if (!isNew && product && values === null) setValues(productToFormValues(product));
-  }, [isNew, product, values]);
+    if (!isNew && product && values === null) setValues({ ...productToFormValues(product), effectiveFrom: today });
+  }, [isNew, product, values, today]);
 
   if (!isNew && loading) return <p className="text-slate-600">Loading product…</p>;
   if (!isNew && !product) return <p className="alert alert-error">This product was not found.</p>;
   if (values === null) return null;
 
+  const isBag = values.packType === PACK_TYPES.BAG;
   const isBox = values.packType === PACK_TYPES.BOX;
+  const hasFixedWeight = isBox || (isBag && values.bagWeight === 'fixed');
   const active = isNew || product.active !== false;
+  const enteredPrice = Number(String(values.price).replace(/,/g, ''));
+  const priceChanged =
+    !isNew && String(values.price).trim() !== '' && Number.isFinite(enteredPrice) && enteredPrice !== currentPrice(product, today);
+  const upcoming = isNew ? [] : upcomingPrices(priceHistoryOf(product), today);
+
+  const priceLabel = isBox ? 'Price per box (₹)' : isBag && values.bagWeight === 'fixed' ? 'Price per bag (₹)' : 'Price per kg (₹)';
 
   function update(field, value) {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -50,23 +66,33 @@ export default function ProductFormPage() {
   }
 
   function finish(outcome, savedMessage) {
-    navigate('/products', {
-      replace: true,
-      state: { flash: outcome === 'saved' ? savedMessage : QUEUED_MESSAGE },
-    });
+    navigate('/products', { replace: true, state: { flash: outcome === 'saved' ? savedMessage : QUEUED_MESSAGE } });
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setFormError('');
     const { errors: found, data } = validateProduct(values, products, productId);
+    if (priceChanged) {
+      const dateError = validateEffectiveFrom(values.effectiveFrom, today);
+      if (dateError) found.effectiveFrom = dateError;
+    }
     setErrors(found);
     if (hasErrors(found)) return;
 
     setSaving(true);
     try {
-      const outcome = await settleWrite(isNew ? createProduct(data) : updateProduct(productId, data));
-      finish(outcome, isNew ? `${data.name} added.` : `${data.name} saved.`);
+      if (isNew) {
+        await settleWrite(createProduct(data, today));
+        finish('saved', `${data.name} added.`);
+        return;
+      }
+      // A changed price is added to the history from its effective date. Earlier orders keep the old price.
+      const history = priceChanged
+        ? withScheduledPrice(priceHistoryOf(product), data.price, values.effectiveFrom)
+        : priceHistoryOf(product);
+      const outcome = await settleWrite(updateProduct(productId, data, history));
+      finish(outcome, `${data.name} saved.`);
     } catch (err) {
       setFormError(writeErrorMessage(err));
       setSaving(false);
@@ -109,33 +135,59 @@ export default function ProductFormPage() {
           error={errors.packType}
         />
 
-        {isBox && (
+        {isBag && (
+          <SegmentedControl
+            id="bag-weight"
+            label="Weight per bag"
+            options={WEIGHT_OPTIONS}
+            value={values.bagWeight}
+            onChange={(value) => update('bagWeight', value)}
+            error={errors.bagWeight}
+          />
+        )}
+
+        {hasFixedWeight && (
           <TextField
             id="fixed-weight"
-            label="Fixed weight per box (kg)"
+            label={isBox ? 'Fixed weight per box (kg)' : 'Fixed weight per bag (kg)'}
             inputMode="decimal"
             value={values.fixedWeight}
             onChange={(e) => update('fixedWeight', e.target.value)}
             error={errors.fixedWeight}
-            hint="Every box of this product weighs this much on orders."
+            hint={isBox ? 'Every box of this product weighs this much on orders.' : 'Every bag of this product weighs this much on orders.'}
             autoComplete="off"
           />
         )}
 
         <TextField
           id="price"
-          label={isBox ? 'Price per box (₹)' : 'Price per kg (₹)'}
+          label={priceLabel}
           inputMode="decimal"
           value={values.price}
           onChange={(e) => update('price', e.target.value)}
           error={errors.price}
-          hint={
-            isBox
-              ? 'Order line total = boxes × price per box.'
-              : 'Bag weight is entered on each order. Line total = weight × price per kg.'
-          }
+          hint={`Price ${priceUnitText(values.packType, values.bagWeight)}.`}
           autoComplete="off"
         />
+
+        {priceChanged && (
+          <TextField
+            id="effective-from"
+            label="New price applies from"
+            type="date"
+            min={today}
+            value={values.effectiveFrom}
+            onChange={(e) => update('effectiveFrom', e.target.value)}
+            error={errors.effectiveFrom}
+            hint="Orders created on or after this date are billed at the new price. Earlier orders keep their price."
+          />
+        )}
+
+        {upcoming.length > 0 && (
+          <p className="alert alert-info">
+            Scheduled: {upcoming.map((u) => `₹${u.price} from ${formatDate(u.effectiveFrom)}`).join(', ')}.
+          </p>
+        )}
 
         {formError && (
           <p role="alert" className="alert alert-error">
@@ -147,12 +199,7 @@ export default function ProductFormPage() {
           <button type="submit" className="btn btn-primary flex-1" disabled={saving || loading}>
             {saving ? 'Saving…' : 'Save'}
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary flex-1"
-            onClick={() => navigate('/products')}
-            disabled={saving}
-          >
+          <button type="button" className="btn btn-secondary flex-1" onClick={() => navigate('/products')} disabled={saving}>
             Cancel
           </button>
         </div>

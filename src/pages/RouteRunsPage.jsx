@@ -65,7 +65,7 @@ export default function RouteRunsPage() {
                       <RunStatusBadge status={run.status} />
                     </div>
                     <p className="text-sm text-slate-600">
-                      {formatDate(run.date)} · {run.vehicleName} · {activeCount} order{activeCount === 1 ? '' : 's'}
+                      {formatDate(run.date)} · {run.vehicleName} · {run.driverName || 'No driver'} · {activeCount} order{activeCount === 1 ? '' : 's'}
                     </p>
                     <div className="mt-2">
                       <LoadBar load={load} compact />

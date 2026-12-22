@@ -8,6 +8,7 @@ import StatusBadge from '../components/StatusBadge';
 import { useProducts } from '../hooks/useProducts';
 import { formatCurrency, formatWeight } from '../utils/format';
 import { matchesQuery, sortByName } from '../utils/text';
+import { describeProduct, priceUnitText } from '../utils/productPricing';
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -77,12 +78,12 @@ export default function ProductsPage() {
                       {product.name}
                     </p>
                     <p className="text-sm text-slate-600">
-                      {box ? `Box · ${formatWeight(product.fixedWeight)} each` : 'Bag · weight entered per order'}
+                      {describeProduct(product)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="font-semibold">{formatCurrency(product.price)}</p>
-                    <p className="text-sm text-slate-600">{box ? 'per box' : 'per kg'}</p>
+                    <p className="text-sm text-slate-600">{priceUnitText(product.packType, product.bagWeight)}</p>
                     {!isActive(product) && <StatusBadge />}
                   </div>
                 </Link>

@@ -1,3 +1,4 @@
+import { groupOrdersByPaymentStatus } from './payments';
 import { describe, expect, it } from 'vitest';
 import {
   automaticPaymentAmount,
@@ -98,5 +99,29 @@ describe('calcCustomerAccount', () => {
   it('shows credit when the customer has paid more than billed', () => {
     const payments = [{ orderId: 'o1', amount: 1700 }];
     expect(calcCustomerAccount(orders, payments)).toMatchObject({ outstanding: 0, credit: 200 });
+  });
+});
+
+describe('groupOrdersByPaymentStatus', () => {
+  it('splits orders into Paid, Partly paid and Unpaid, leaving out cancelled orders', () => {
+    const orders = [
+      { id: 'a', status: 'Delivered', paymentStatus: 'Paid', deliveryDate: '2026-12-23', balanceDue: 0, customerId: 'c1', paymentMode: 'pm_paid' },
+      { id: 'b', status: 'New', paymentStatus: 'Partly Paid', deliveryDate: '2026-12-23', balanceDue: 300, customerId: 'c1', paymentMode: 'pm_credit' },
+      { id: 'c', status: 'New', paymentStatus: 'Unpaid', deliveryDate: '2026-12-22', balanceDue: 500, customerId: 'c2', paymentMode: 'pm_credit' },
+      { id: 'd', status: 'Cancelled', paymentStatus: 'Unpaid', deliveryDate: '2026-12-22', balanceDue: 900, customerId: 'c2', paymentMode: 'pm_credit' },
+    ];
+    const sections = groupOrdersByPaymentStatus(orders, { date: '', mode: '', customer: '' });
+    expect(sections.map((s) => s.label)).toEqual(['Paid', 'Partly paid', 'Unpaid']);
+    expect(sections.map((s) => s.orders.length)).toEqual([1, 1, 1]);
+    expect(sections[2].balance).toBe(500);
+  });
+
+  it('applies the date and customer filters', () => {
+    const orders = [
+      { id: 'a', status: 'New', paymentStatus: 'Unpaid', deliveryDate: '2026-12-23', balanceDue: 10, customerId: 'c1' },
+      { id: 'b', status: 'New', paymentStatus: 'Unpaid', deliveryDate: '2026-12-22', balanceDue: 10, customerId: 'c1' },
+    ];
+    const [, , unpaid] = groupOrdersByPaymentStatus(orders, { date: '2026-12-23', mode: '', customer: 'c1' });
+    expect(unpaid.orders.map((o) => o.id)).toEqual(['a']);
   });
 });

@@ -26,6 +26,17 @@
   - After dispatch the run cannot be changed, and orders cannot be added or removed.
   - Mark delivered: an order that is Out for Delivery becomes Delivered (logged). Available from the run page and the order page. Works offline.
   - Complete: only a Dispatched run. If orders are still out for delivery, the user is warned and may still complete.
+- 2026-12-23 (review changes, batch A2):
+  - Products: bags have a weight type. Fixed-weight bags work like boxes: fixed weight, priced per bag. Weighed (varies) bags are priced per kg.
+  - Price changes: a product's price history is kept as {price, effectiveFrom}. Changing a price asks for the date it applies from (today or later). Orders take their price when created, so orders created on or after that date use the new price, and earlier orders keep theirs. Editing an existing order does not re-price its lines.
+  - Side menu: the pin icon sits at the top right of the side menu. Tapping it unpins the menu; the pin icon in the slide-out menu keeps it open on tablets and computers.
+- 2026-12-23 (review changes, batch A):
+  - Header shows the app name on the right; tapping it opens the home page.
+  - Side menu: on tablets and computers it can be kept open permanently (remembered per device). Phones keep the slide-out menu.
+  - Office and admin can change an order's status manually, with a reason, to any status except Cancelled. Every change is logged.
+  - Payments page shows orders in three sections by payment status: Paid, Partly paid, Unpaid. Cancelled orders are left out.
+  - Route runs have a driver (an active staff member), required on save and before dispatch. The driver is shown on the run and in the run list.
+  - Pending (batch B): variable-weight bags with weighing at loading, fixed-weight bags priced per bag, and the Loaded status.
 - 2026-12-23 (dashboard):
   - Home screen shows today's orders (total excludes cancelled; the status breakdown includes cancelled), today's route runs with their load, and the number of orders due tomorrow. Each count links to the filtered Orders list or Route runs list.
 - 2026-12-21:

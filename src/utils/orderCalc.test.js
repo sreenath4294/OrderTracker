@@ -1,3 +1,4 @@
+import { validateStatusChange } from './orderCalc';
 import { describe, expect, it } from 'vitest';
 import {
   calcLine,
@@ -104,5 +105,24 @@ describe('cancelling', () => {
     expect(validateCancelReason('  ')).toMatch(/Enter why/);
     expect(validateCancelReason('x'.repeat(301))).toMatch(/300/);
     expect(validateCancelReason('Shop closed')).toBe('');
+  });
+});
+
+describe('manual status change', () => {
+  it('needs a different status and a reason, and does not allow cancelling', () => {
+    expect(validateStatusChange('New', 'Delivered', 'Delivered by hand')).toBe('');
+    expect(validateStatusChange('New', 'New', 'x')).toMatch(/already/);
+    expect(validateStatusChange('New', 'Cancelled', 'x')).toMatch(/Cancel order/);
+    expect(validateStatusChange('New', 'Delivered', '  ')).toMatch(/Enter a reason/);
+    expect(validateStatusChange('New', 'Lost', 'x')).toMatch(/Choose/);
+  });
+});
+
+describe('fixed-weight bags', () => {
+  it('are priced per bag, with the fixed weight counted for the load', () => {
+    expect(calcLine({ packType: 'bag', weighing: 'fixed', quantity: 3, weightPerUnit: 1, unitPrice: 90 })).toEqual({
+      lineWeight: 3,
+      lineTotal: 270,
+    });
   });
 });
