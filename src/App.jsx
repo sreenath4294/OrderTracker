@@ -8,12 +8,30 @@ import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import PlaceholderPage from './pages/PlaceholderPage';
+import SettingsPage from './pages/SettingsPage';
+import ProductsPage from './pages/ProductsPage';
+import ProductFormPage from './pages/ProductFormPage';
+import CustomersPage from './pages/CustomersPage';
+import CustomerFormPage from './pages/CustomerFormPage';
 
-// Build step in which each page is implemented. Placeholders are replaced step by step.
+// Routes for each page in PAGES (utils/access.js). Every route inherits that page's allowed roles.
+const PAGE_ROUTES = {
+  dashboard: [{ path: '/', element: <DashboardPage /> }],
+  settings: [{ path: '/settings', element: <SettingsPage /> }],
+  products: [
+    { path: '/products', element: <ProductsPage /> },
+    { path: '/products/new', element: <ProductFormPage /> },
+    { path: '/products/:productId', element: <ProductFormPage /> },
+  ],
+  customers: [
+    { path: '/customers', element: <CustomersPage /> },
+    { path: '/customers/new', element: <CustomerFormPage /> },
+    { path: '/customers/:customerId', element: <CustomerFormPage /> },
+  ],
+};
+
+// Build step in which each remaining page is implemented.
 const PLANNED_STEP = {
-  products: 2,
-  customers: 2,
-  settings: 2,
   vehicles: 3,
   routes: 3,
   staff: 3,
@@ -22,9 +40,12 @@ const PLANNED_STEP = {
   payments: 7,
 };
 
-function pageElement(page) {
-  if (page.key === 'dashboard') return <DashboardPage />;
-  return <PlaceholderPage title={page.label} step={PLANNED_STEP[page.key]} />;
+function routesFor(page) {
+  return (
+    PAGE_ROUTES[page.key] ?? [
+      { path: page.path, element: <PlaceholderPage title={page.label} step={PLANNED_STEP[page.key]} /> },
+    ]
+  );
 }
 
 export default function App() {
@@ -56,13 +77,15 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            {PAGES.map((page) => (
-              <Route
-                key={page.key}
-                path={page.path}
-                element={<ProtectedRoute roles={page.roles}>{pageElement(page)}</ProtectedRoute>}
-              />
-            ))}
+            {PAGES.flatMap((page) =>
+              routesFor(page).map((route) => (
+                <Route
+                  key={route.path}
+                  path={route.path}
+                  element={<ProtectedRoute roles={page.roles}>{route.element}</ProtectedRoute>}
+                />
+              )),
+            )}
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

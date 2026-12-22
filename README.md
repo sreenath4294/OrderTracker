@@ -36,6 +36,8 @@ Staff accounts are created in two parts: a login in Firebase Authentication, and
 
 `active` must be the boolean `true` (not the text "true"), and `role` must be exactly `admin` or `office`. Otherwise the app shows a message and signs the user out.
 
+The first time an admin opens the app while online, it creates the default settings lists (customer types, billing types, payment modes) in the `settings` collection. Office users need this to have happened before they can add customers.
+
 ## 4. Run locally
 
 ```bash

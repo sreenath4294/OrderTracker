@@ -50,6 +50,35 @@
     @apply block min-h-touch w-full rounded-lg border border-rime bg-white px-3 text-base text-ink placeholder:text-slate-400 focus:border-glacier;
   }
 
+  .field-input-error {
+    @apply border-red-400;
+  }
+
+  .field-hint {
+    @apply mt-1 text-sm text-slate-600;
+  }
+
+  .field-error {
+    @apply mt-1 text-sm font-medium text-red-700;
+  }
+
+  /* Lists of records */
+  .list-card {
+    @apply divide-y divide-rime overflow-hidden rounded-lg border border-rime bg-white;
+  }
+
+  .list-row {
+    @apply flex min-h-touch items-start gap-3 px-4 py-3 hover:bg-frost active:bg-frost;
+  }
+
+  .badge {
+    @apply mt-1 inline-block rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide;
+  }
+
+  .badge-muted {
+    @apply bg-slate-200 text-slate-700;
+  }
+
   .alert {
     @apply rounded-lg border px-3 py-2 text-sm;
   }
