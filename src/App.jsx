@@ -19,6 +19,8 @@ import RoutesPage from './pages/RoutesPage';
 import RouteFormPage from './pages/RouteFormPage';
 import StaffPage from './pages/StaffPage';
 import StaffFormPage from './pages/StaffFormPage';
+import OrdersPage from './pages/OrdersPage';
+import OrderFormPage from './pages/OrderFormPage';
 
 // Routes for each page in PAGES (utils/access.js). Every route inherits that page's allowed roles.
 const PAGE_ROUTES = {
@@ -44,6 +46,11 @@ const PAGE_ROUTES = {
     { path: '/routes/new', element: <RouteFormPage /> },
     { path: '/routes/:routeId', element: <RouteFormPage /> },
   ],
+  orders: [
+    { path: '/orders', element: <OrdersPage /> },
+    { path: '/orders/new', element: <OrderFormPage /> },
+    { path: '/orders/:orderId/edit', element: <OrderFormPage /> },
+  ],
   staff: [
     { path: '/staff', element: <StaffPage /> },
     { path: '/staff/new', element: <StaffFormPage /> },
@@ -53,7 +60,6 @@ const PAGE_ROUTES = {
 
 // Build step in which each remaining page is implemented.
 const PLANNED_STEP = {
-  orders: 4,
   routeRuns: 6,
   payments: 7,
 };
@@ -100,7 +106,12 @@ export default function App() {
                 <Route
                   key={route.path}
                   path={route.path}
-                  element={<ProtectedRoute roles={page.roles}>{route.element}</ProtectedRoute>}
+                  element={
+                    // key makes React start fresh when moving between e.g. /orders/new and an edit page
+                    <ProtectedRoute key={route.path} roles={page.roles}>
+                      {route.element}
+                    </ProtectedRoute>
+                  }
                 />
               )),
             )}

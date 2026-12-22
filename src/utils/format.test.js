@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCurrency, formatWeight } from './format';
+import { formatCurrency, formatCurrencyPrecise, formatWeight } from './format';
 
 describe('formatCurrency', () => {
   it('uses the rupee sign, Indian grouping and two decimals', () => {
@@ -22,5 +22,12 @@ describe('formatWeight', () => {
 
   it('treats missing values as zero', () => {
     expect(formatWeight(null)).toBe('0.00 kg');
+  });
+});
+
+describe('formatCurrencyPrecise', () => {
+  it('shows full-precision line totals up to 4 decimals', () => {
+    expect(formatCurrencyPrecise(1321.875)).toBe('₹1,321.875');
+    expect(formatCurrencyPrecise(900)).toBe('₹900.00');
   });
 });
