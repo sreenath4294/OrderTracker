@@ -20,11 +20,11 @@ This README covers setup for the current build step. Full setup and deployment n
 
 ## 3. Create the first admin
 
-Staff accounts are created in two parts: a login in Firebase Authentication, and a staff profile in the `users` collection. Until the Staff screen exists (step 3), the first admin is set up by hand:
+Staff accounts have two parts: a login in Firebase Authentication, and a staff profile in the `users` collection (document ID = the login's UID). The very first admin is set up by hand:
 
-1. Authentication > Users > **Add user**: enter the email and password.
+1. Firebase console > Security > Authentication > Users > **Add user**: enter the email and password.
 2. Copy the new user's **User UID**.
-3. Firestore > Start collection `users` > Document ID: paste the UID. Add these fields:
+3. Firestore > Data > Start collection `users` > Document ID: paste the UID. Add these fields:
 
 | Field  | Type    | Value                 |
 |--------|---------|-----------------------|
@@ -35,6 +35,16 @@ Staff accounts are created in two parts: a login in Firebase Authentication, and
 | active | boolean | `true`                |
 
 `active` must be the boolean `true` (not the text "true"), and `role` must be exactly `admin` or `office`. Otherwise the app shows a message and signs the user out.
+
+### Adding more staff (in the app)
+
+1. Firebase console > Security > Authentication > Users > **Add user** with their email and a starting password.
+2. Copy their **User UID**.
+3. In the app: **Staff > Add**, paste the UID, fill in name, email and role, and save. They can sign in straight away.
+
+Deactivating a staff member in the app signs them out immediately. An admin cannot change their own role or deactivate themselves.
+
+**Later (production):** step 1 can be replaced by a Cloud Function that creates the login and the profile together. The place to plug it in is marked `CLOUD FUNCTION PLACEHOLDER` in `src/services/staffService.js`.
 
 The first time an admin opens the app while online, it creates the default settings lists (customer types, billing types, payment modes) in the `settings` collection. Office users need this to have happened before they can add customers.
 

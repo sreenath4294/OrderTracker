@@ -1,4 +1,4 @@
-// Form validation for products and customers. Pure functions.
+// Form validation for master data (products, customers, vehicles, routes, staff). Pure functions.
 import { findItem } from './settingsLists';
 import { normalizeText } from './text';
 
@@ -186,4 +186,150 @@ export function validateCustomer(values, lists) {
 
 export function hasErrors(errors) {
   return Object.keys(errors).length > 0;
+}
+
+function cleanSpaces(value) {
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isDuplicate(list, field, value, currentId) {
+  const needle = normalizeText(value);
+  return list.some((entry) => entry.id !== currentId && normalizeText(entry[field]) === needle);
+}
+
+// ---------- Vehicles ----------
+
+export const EMPTY_VEHICLE_FORM = Object.freeze({ name: '', number: '', payloadKg: '' });
+
+export function vehicleToFormValues(vehicle) {
+  return {
+    name: vehicle.name ?? '',
+    number: vehicle.number ?? '',
+    payloadKg: vehicle.payloadKg != null ? String(vehicle.payloadKg) : '',
+  };
+}
+
+export function validateVehicle(values, otherVehicles = [], currentId = null) {
+  const errors = {};
+  const name = cleanSpaces(values.name);
+  const number = cleanSpaces(values.number).toUpperCase();
+
+  if (!name) errors.name = 'Enter a vehicle name, like Van 1.';
+  else if (name.length > 60) errors.name = 'Keep the name to 60 characters or fewer.';
+  else if (isDuplicate(otherVehicles, 'name', name, currentId)) errors.name = 'A vehicle with this name already exists.';
+
+  if (number) {
+    if (!/^[A-Z0-9 -]+$/.test(number)) errors.number = 'Use only letters, digits, spaces and dashes.';
+    else if (number.length > 20) errors.number = 'Keep the number to 20 characters or fewer.';
+    else if (isDuplicate(otherVehicles, 'number', number, currentId)) {
+      errors.number = 'Another vehicle already has this registration number.';
+    }
+  }
+
+  const parsed = parsePositiveDecimal(values.payloadKg);
+  if (parsed.error) {
+    errors.payloadKg = decimalMessage(parsed.error, {
+      required: 'Enter the maximum load in kg.',
+      example: '1500 or 750.5',
+      field: 'Maximum load',
+    });
+  }
+
+  return { errors, data: { name, number, payloadKg: parsed.value ?? null } };
+}
+
+// ---------- Routes ----------
+
+export const EMPTY_ROUTE_FORM = Object.freeze({ name: '', notes: '' });
+
+export function routeToFormValues(route) {
+  return { name: route.name ?? '', notes: route.notes ?? '' };
+}
+
+export function validateRoute(values, otherRoutes = [], currentId = null) {
+  const errors = {};
+  const name = cleanSpaces(values.name);
+  const notes = String(values.notes ?? '').trim();
+
+  if (!name) errors.name = 'Enter a route name, like Ameerpet route.';
+  else if (name.length > 80) errors.name = 'Keep the name to 80 characters or fewer.';
+  else if (isDuplicate(otherRoutes, 'name', name, currentId)) errors.name = 'A route with this name already exists.';
+
+  if (notes.length > 500) errors.notes = 'Keep notes to 500 characters or fewer.';
+
+  return { errors, data: { name, notes } };
+}
+
+// ---------- Staff ----------
+
+export const STAFF_ROLES = Object.freeze(['admin', 'office']);
+
+export const EMPTY_STAFF_FORM = Object.freeze({ uid: '', name: '', email: '', phone: '', role: 'office' });
+
+export function staffToFormValues(staff) {
+  return {
+    uid: staff.id ?? '',
+    name: staff.name ?? '',
+    email: staff.email ?? '',
+    phone: staff.phone ?? '',
+    role: STAFF_ROLES.includes(staff.role) ? staff.role : 'office',
+  };
+}
+
+// Firebase Auth UIDs are letters and digits (28 characters when created in the console).
+export function validateUid(uid) {
+  const text = String(uid ?? '').trim();
+  if (!text) return 'Paste the User UID from Firebase Authentication.';
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(text)) return 'A UID contains only letters and digits, with no spaces.';
+  return '';
+}
+
+export function validateEmail(email) {
+  const text = String(email ?? '').trim();
+  if (!text) return 'Enter the email they sign in with.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'Enter a valid email address.';
+  return '';
+}
+
+/**
+ * Validates the staff form.
+ * existingStaff: all staff profiles (used to block a duplicate UID when adding).
+ */
+export function validateStaff(values, { isNew, existingStaff = [] } = {}) {
+  const errors = {};
+  const uid = String(values.uid ?? '').trim();
+  const name = cleanSpaces(values.name);
+  const email = String(values.email ?? '')
+    .trim()
+    .toLowerCase();
+  const phone = String(values.phone ?? '').trim();
+
+  if (isNew) {
+    const uidError = validateUid(uid);
+    if (uidError) errors.uid = uidError;
+    else if (existingStaff.some((staff) => staff.id === uid)) errors.uid = 'A staff profile already exists for this UID.';
+  }
+
+  if (!name) errors.name = 'Enter the staff member’s name.';
+  else if (name.length > 100) errors.name = 'Keep the name to 100 characters or fewer.';
+
+  const emailError = validateEmail(email);
+  if (emailError) errors.email = emailError;
+
+  const phoneError = validatePhone(phone);
+  if (phoneError) errors.phone = phoneError;
+
+  if (!STAFF_ROLES.includes(values.role)) errors.role = 'Choose Admin or Office.';
+
+  return { errors, data: { uid, name, email, phone, role: values.role } };
+}
+
+/**
+ * Admins may not change their own role or deactivate themselves,
+ * so the app can never be left without an active admin by accident.
+ */
+export function canChangeAccess(currentUserId, staffId) {
+  return currentUserId !== staffId;
 }

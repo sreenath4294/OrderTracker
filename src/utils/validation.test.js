@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canChangeAccess,
   hasErrors,
   parsePositiveDecimal,
   productToFormValues,
   validateCustomer,
+  validateEmail,
   validatePhone,
   validateProduct,
+  validateRoute,
+  validateStaff,
+  validateUid,
+  validateVehicle,
+  vehicleToFormValues,
 } from './validation';
 
 describe('parsePositiveDecimal', () => {
@@ -118,5 +125,97 @@ describe('validateCustomer', () => {
       lists,
     );
     expect(errors.customerType).toBeDefined();
+  });
+});
+
+
+describe('validateVehicle', () => {
+  const vehicles = [{ id: 'v1', name: 'Van 1', number: 'TS09AB1234' }];
+
+  it('accepts a vehicle and uppercases the number', () => {
+    const { errors, data } = validateVehicle({ name: ' Van  2 ', number: 'ts09 cd 5678', payloadKg: '1500' }, vehicles);
+    expect(hasErrors(errors)).toBe(false);
+    expect(data).toEqual({ name: 'Van 2', number: 'TS09 CD 5678', payloadKg: 1500 });
+  });
+
+  it('allows an empty registration number', () => {
+    expect(hasErrors(validateVehicle({ name: 'Van 3', number: '', payloadKg: '800' }, vehicles).errors)).toBe(false);
+  });
+
+  it('requires a name and a positive payload', () => {
+    const { errors } = validateVehicle({ name: '', number: '', payloadKg: '0' });
+    expect(errors.name).toBeDefined();
+    expect(errors.payloadKg).toMatch(/more than 0/);
+  });
+
+  it('blocks duplicate names and numbers, except for the same vehicle', () => {
+    const values = { name: 'van 1', number: 'ts09ab1234', payloadKg: '100' };
+    const { errors } = validateVehicle(values, vehicles);
+    expect(errors.name).toMatch(/already exists/);
+    expect(errors.number).toMatch(/already has/);
+    expect(hasErrors(validateVehicle(values, vehicles, 'v1').errors)).toBe(false);
+  });
+
+  it('converts a stored vehicle to form values', () => {
+    expect(vehicleToFormValues({ name: 'Van 1', payloadKg: 1500 })).toEqual({ name: 'Van 1', number: '', payloadKg: '1500' });
+  });
+});
+
+describe('validateRoute', () => {
+  it('requires a unique name and keeps notes', () => {
+    const routes = [{ id: 'r1', name: 'Ameerpet route' }];
+    expect(validateRoute({ name: 'AMEERPET ROUTE' }, routes).errors.name).toMatch(/already exists/);
+    const { errors, data } = validateRoute({ name: 'Kukatpally', notes: ' Morning only ' }, routes);
+    expect(hasErrors(errors)).toBe(false);
+    expect(data).toEqual({ name: 'Kukatpally', notes: 'Morning only' });
+  });
+
+  it('limits notes to 500 characters', () => {
+    expect(validateRoute({ name: 'X', notes: 'a'.repeat(501) }).errors.notes).toBeDefined();
+  });
+});
+
+describe('staff validation', () => {
+  it('checks UIDs', () => {
+    expect(validateUid('')).toMatch(/Paste/);
+    expect(validateUid('abc def ghi')).toMatch(/no spaces/);
+    expect(validateUid('aB3xY9kLmN2pQ7rS1tUvW4xYz5ab')).toBe('');
+  });
+
+  it('checks emails', () => {
+    expect(validateEmail('')).toMatch(/Enter/);
+    expect(validateEmail('ravi@')).toMatch(/valid/);
+    expect(validateEmail('ravi@example.com')).toBe('');
+  });
+
+  it('accepts a new staff member and lowercases the email', () => {
+    const { errors, data } = validateStaff(
+      { uid: 'aB3xY9kLmN2pQ7rS1tUvW4xYz5ab', name: 'Ravi', email: 'Ravi@Example.com', phone: '', role: 'office' },
+      { isNew: true },
+    );
+    expect(hasErrors(errors)).toBe(false);
+    expect(data.email).toBe('ravi@example.com');
+  });
+
+  it('blocks a UID that already has a profile', () => {
+    const { errors } = validateStaff(
+      { uid: 'existingUid123', name: 'A', email: 'a@b.co', role: 'office' },
+      { isNew: true, existingStaff: [{ id: 'existingUid123' }] },
+    );
+    expect(errors.uid).toMatch(/already exists/);
+  });
+
+  it('does not check the UID when editing', () => {
+    const { errors } = validateStaff({ uid: '', name: 'A', email: 'a@b.co', role: 'admin' }, { isNew: false });
+    expect(hasErrors(errors)).toBe(false);
+  });
+
+  it('rejects roles other than admin and office', () => {
+    expect(validateStaff({ name: 'A', email: 'a@b.co', role: 'delivery' }).errors.role).toBeDefined();
+  });
+
+  it('stops admins from changing their own access', () => {
+    expect(canChangeAccess('me', 'me')).toBe(false);
+    expect(canChangeAccess('me', 'someone')).toBe(true);
   });
 });

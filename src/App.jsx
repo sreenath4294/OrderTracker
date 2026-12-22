@@ -13,6 +13,12 @@ import ProductsPage from './pages/ProductsPage';
 import ProductFormPage from './pages/ProductFormPage';
 import CustomersPage from './pages/CustomersPage';
 import CustomerFormPage from './pages/CustomerFormPage';
+import VehiclesPage from './pages/VehiclesPage';
+import VehicleFormPage from './pages/VehicleFormPage';
+import RoutesPage from './pages/RoutesPage';
+import RouteFormPage from './pages/RouteFormPage';
+import StaffPage from './pages/StaffPage';
+import StaffFormPage from './pages/StaffFormPage';
 
 // Routes for each page in PAGES (utils/access.js). Every route inherits that page's allowed roles.
 const PAGE_ROUTES = {
@@ -28,13 +34,25 @@ const PAGE_ROUTES = {
     { path: '/customers/new', element: <CustomerFormPage /> },
     { path: '/customers/:customerId', element: <CustomerFormPage /> },
   ],
+  vehicles: [
+    { path: '/vehicles', element: <VehiclesPage /> },
+    { path: '/vehicles/new', element: <VehicleFormPage /> },
+    { path: '/vehicles/:vehicleId', element: <VehicleFormPage /> },
+  ],
+  routes: [
+    { path: '/routes', element: <RoutesPage /> },
+    { path: '/routes/new', element: <RouteFormPage /> },
+    { path: '/routes/:routeId', element: <RouteFormPage /> },
+  ],
+  staff: [
+    { path: '/staff', element: <StaffPage /> },
+    { path: '/staff/new', element: <StaffFormPage /> },
+    { path: '/staff/:staffId', element: <StaffFormPage /> },
+  ],
 };
 
 // Build step in which each remaining page is implemented.
 const PLANNED_STEP = {
-  vehicles: 3,
-  routes: 3,
-  staff: 3,
   orders: 4,
   routeRuns: 6,
   payments: 7,
