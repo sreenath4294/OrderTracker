@@ -5,18 +5,16 @@ import TextField from '../components/TextField';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useStaff } from '../hooks/useStaff';
-import {
-  createStaffProfile,
-  setStaffActive,
-  updateStaffDetails,
-  updateStaffProfile,
-} from '../services/staffService';
+import { authErrorMessage } from '../utils/authErrors';
+import { createStaffLogin, createStaffProfile, setStaffActive, updateStaffDetails, updateStaffProfile } from '../services/staffService';
 import { settleWrite } from '../services/writeTracker';
 import {
   canChangeAccess,
   EMPTY_STAFF_FORM,
   hasErrors,
+  MIN_TEMP_PASSWORD,
   staffToFormValues,
+  validateNewStaff,
   validateStaff,
 } from '../utils/validation';
 import { QUEUED_MESSAGE, writeErrorMessage } from '../utils/writeErrors';
@@ -26,7 +24,7 @@ const ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin' },
 ];
 
-// Add (/staff/new) or edit (/staff/:staffId) a staff profile. Admin only.
+// Add (/staff/new) or edit (/staff/:staffId) a staff member. Admin only.
 export default function StaffFormPage() {
   const { staffId } = useParams();
   const isNew = !staffId;
@@ -37,7 +35,9 @@ export default function StaffFormPage() {
   const member = isNew ? null : staff.find((s) => s.id === staffId);
   const isSelf = !isNew && !canChangeAccess(profile.id, staffId);
 
-  const [values, setValues] = useState(isNew ? { ...EMPTY_STAFF_FORM } : null);
+  const [values, setValues] = useState(isNew ? { ...EMPTY_STAFF_FORM, password: '' } : null);
+  // The login UID once it exists. If saving the profile fails, the next save reuses this login.
+  const [createdUid, setCreatedUid] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -61,21 +61,45 @@ export default function StaffFormPage() {
     navigate('/staff', { replace: true, state: { flash: outcome === 'saved' ? savedMessage : QUEUED_MESSAGE } });
   }
 
+  async function handleCreate() {
+    const result = validateNewStaff(values, staff);
+    setErrors(result.errors);
+    if (hasErrors(result.errors)) return;
+
+    setSaving(true);
+    let uid = createdUid;
+    try {
+      if (!uid) {
+        uid = await createStaffLogin(result.data.email, result.password);
+        setCreatedUid(uid);
+      }
+      await createStaffProfile({ uid, ...result.data });
+      finish('saved', `${result.data.name} added. Share the temporary password with them.`);
+    } catch (err) {
+      const message = err?.code?.startsWith?.('auth/') ? authErrorMessage(err) : writeErrorMessage(err);
+      setFormError(
+        uid && !createdUid
+          ? `${message} The login was created, so press Save again to finish.`
+          : message,
+      );
+      setSaving(false);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setFormError('');
-    const { errors: found, data } = validateStaff(values, { isNew, existingStaff: staff });
+    if (isNew) {
+      if (!online) return setFormError('Adding a staff member needs a connection.');
+      return handleCreate();
+    }
+
+    const { errors: found, data } = validateStaff(values, { isNew: false });
     setErrors(found);
     if (hasErrors(found)) return;
 
     setSaving(true);
     try {
-      if (isNew) {
-        // Needs a connection: checks that no profile exists for this UID before creating one.
-        await createStaffProfile(data);
-        finish('saved', `${data.name} added. They can now sign in.`);
-        return;
-      }
       const write = isSelf ? updateStaffDetails(staffId, data) : updateStaffProfile(staffId, data);
       finish(await settleWrite(write), `${data.name} saved.`);
     } catch (err) {
@@ -102,34 +126,12 @@ export default function StaffFormPage() {
   return (
     <section>
       <h2 className="text-2xl font-bold text-cold">{isNew ? 'Add staff member' : 'Edit staff member'}</h2>
-
-      {isNew && (
-        <div className="alert alert-info mt-3 space-y-1">
-          <p className="font-semibold">First create their login in Firebase:</p>
-          <ol className="list-decimal space-y-1 pl-5">
-            <li>Firebase console › Security › Authentication › Users › Add user.</li>
-            <li>Enter their email and a starting password.</li>
-            <li>Copy their User UID and paste it below.</li>
-          </ol>
-        </div>
-      )}
       {!active && <p className="alert alert-info mt-3">This staff member is deactivated and cannot sign in.</p>}
 
       <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
-        {isNew ? (
-          <TextField
-            id="staff-uid"
-            label="User UID"
-            value={values.uid}
-            onChange={(e) => update('uid', e.target.value)}
-            error={errors.uid}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck="false"
-          />
-        ) : (
+        {!isNew && (
           <div>
-            <p className="field-label">User UID</p>
+            <p className="field-label">Login ID</p>
             <p className="break-all rounded-lg border border-rime bg-frost px-3 py-2 text-sm">{staffId}</p>
           </div>
         )}
@@ -152,7 +154,7 @@ export default function StaffFormPage() {
           value={values.email}
           onChange={(e) => update('email', e.target.value)}
           error={errors.email}
-          hint="Use the same email as their Firebase login."
+          hint="They sign in with this email."
           autoComplete="off"
         />
         <TextField
@@ -165,6 +167,21 @@ export default function StaffFormPage() {
           error={errors.phone}
           autoComplete="off"
         />
+
+        {isNew && (
+          <TextField
+            id="staff-password"
+            label="Temporary password"
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck="false"
+            value={values.password}
+            onChange={(e) => update('password', e.target.value)}
+            error={errors.password}
+            hint={`At least ${MIN_TEMP_PASSWORD} characters. Tell them this password. They can change it with Forgot password.`}
+          />
+        )}
 
         {isSelf ? (
           <div>
@@ -182,9 +199,7 @@ export default function StaffFormPage() {
           />
         )}
 
-        {isNew && !online && (
-          <p className="alert alert-info">Adding a staff member needs a connection. Connect and try again.</p>
-        )}
+        {isNew && !online && <p className="alert alert-info">Adding a staff member needs a connection. Connect and try again.</p>}
 
         {formError && (
           <p role="alert" className="alert alert-error">
@@ -193,12 +208,8 @@ export default function StaffFormPage() {
         )}
 
         <div className="flex gap-2">
-          <button
-            type="submit"
-            className="btn btn-primary flex-1"
-            disabled={saving || loading || (isNew && !online)}
-          >
-            {saving ? 'Saving…' : 'Save'}
+          <button type="submit" className="btn btn-primary flex-1" disabled={saving || loading || (isNew && !online)}>
+            {saving ? 'Saving…' : isNew ? 'Create staff login' : 'Save'}
           </button>
           <button type="button" className="btn btn-secondary flex-1" onClick={() => navigate('/staff')} disabled={saving}>
             Cancel

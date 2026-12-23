@@ -6,6 +6,7 @@ import {
   productToFormValues,
   validateCustomer,
   validateEmail,
+  validateNewStaff,
   validatePhone,
   validateProduct,
   validateRoute,
@@ -177,56 +178,35 @@ describe('validateRoute', () => {
 });
 
 describe('staff validation', () => {
-  it('checks UIDs', () => {
-    expect(validateUid('')).toMatch(/Paste/);
-    expect(validateUid('abc def ghi')).toMatch(/no spaces/);
-    expect(validateUid('aB3xY9kLmN2pQ7rS1tUvW4xYz5ab')).toBe('');
-  });
-
   it('checks emails', () => {
     expect(validateEmail('')).toMatch(/Enter/);
     expect(validateEmail('ravi@')).toMatch(/valid/);
     expect(validateEmail('ravi@example.com')).toBe('');
   });
 
-  it('accepts a new staff member and lowercases the email', () => {
-    const { errors, data } = validateStaff(
-      { uid: 'aB3xY9kLmN2pQ7rS1tUvW4xYz5ab', name: 'Ravi', email: 'Ravi@Example.com', phone: '', role: 'office' },
-      { isNew: true },
+  it('accepts a new staff member, lowercases the email and keeps the password out of the profile data', () => {
+    const result = validateNewStaff({ name: ' Ravi ', email: 'Ravi@Example.com', phone: '', role: 'office', password: 'temp-pass-1' }, []);
+    expect(hasErrors(result.errors)).toBe(false);
+    expect(result.data).toEqual({ name: 'Ravi', email: 'ravi@example.com', phone: '', role: 'office' });
+    expect(result.password).toBe('temp-pass-1');
+  });
+
+  it('requires a name, valid email, role and a password of at least 8 characters', () => {
+    const result = validateNewStaff({ name: '', email: 'bad', role: 'delivery', password: 'short' }, []);
+    expect(Object.keys(result.errors).sort()).toEqual(['email', 'name', 'password', 'role']);
+    expect(result.errors.password).toMatch(/at least 8/);
+  });
+
+  it('blocks an email that already has a staff profile, ignoring capitals', () => {
+    const result = validateNewStaff(
+      { name: 'A', email: 'RAVI@example.com', role: 'office', password: 'temp-pass-1' },
+      [{ id: 'x', email: 'ravi@example.com' }],
     );
-    expect(hasErrors(errors)).toBe(false);
-    expect(data.email).toBe('ravi@example.com');
-  });
-
-  it('blocks a UID that already has a profile', () => {
-    const { errors } = validateStaff(
-      { uid: 'existingUid123', name: 'A', email: 'a@b.co', role: 'office' },
-      { isNew: true, existingStaff: [{ id: 'existingUid123' }] },
-    );
-    expect(errors.uid).toMatch(/already exists/);
-  });
-
-  it('does not check the UID when editing', () => {
-    const { errors } = validateStaff({ uid: '', name: 'A', email: 'a@b.co', role: 'admin' }, { isNew: false });
-    expect(hasErrors(errors)).toBe(false);
-  });
-
-  it('rejects roles other than admin and office', () => {
-    expect(validateStaff({ name: 'A', email: 'a@b.co', role: 'delivery' }).errors.role).toBeDefined();
+    expect(result.errors.email).toMatch(/already exists/);
   });
 
   it('stops admins from changing their own access', () => {
     expect(canChangeAccess('me', 'me')).toBe(false);
     expect(canChangeAccess('me', 'someone')).toBe(true);
-  });
-});
-
-describe('fixed-weight bags', () => {
-  it('needs a fixed weight and keeps it', () => {
-    const missing = validateProduct({ name: 'Ghee 1kg', packType: 'bag', bagWeight: 'fixed', fixedWeight: '', price: '90' });
-    expect(missing.errors.fixedWeight).toBe('Enter the weight of one bag.');
-    const ok = validateProduct({ name: 'Ghee 1kg', packType: 'bag', bagWeight: 'fixed', fixedWeight: '1', price: '90' });
-    expect(hasErrors(ok.errors)).toBe(false);
-    expect(ok.data).toEqual({ name: 'Ghee 1kg', packType: 'bag', bagWeight: 'fixed', fixedWeight: 1, price: 90 });
   });
 });

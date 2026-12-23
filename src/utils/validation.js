@@ -341,3 +341,39 @@ export function validateStaff(values, { isNew, existingStaff = [] } = {}) {
 export function canChangeAccess(currentUserId, staffId) {
   return currentUserId !== staffId;
 }
+
+// ---------- New staff (login created from the app) ----------
+
+export const MIN_TEMP_PASSWORD = 8;
+
+/**
+ * Validates a new staff member. Returns { errors, data, password }; the password is kept out of `data`
+ * because it is only used to create the login, never stored in the staff profile.
+ */
+export function validateNewStaff(values, existingStaff = []) {
+  const errors = {};
+  const name = cleanSpaces(values.name);
+  const email = String(values.email ?? '')
+    .trim()
+    .toLowerCase();
+  const phone = String(values.phone ?? '').trim();
+  const password = String(values.password ?? '');
+
+  if (!name) errors.name = 'Enter the staff member’s name.';
+  else if (name.length > 100) errors.name = 'Keep the name to 100 characters or fewer.';
+
+  const emailError = validateEmail(email);
+  if (emailError) errors.email = emailError;
+  else if (existingStaff.some((s) => String(s.email ?? '').toLowerCase() === email)) {
+    errors.email = 'A staff member with this email already exists.';
+  }
+
+  const phoneError = validatePhone(phone);
+  if (phoneError) errors.phone = phoneError;
+
+  if (!STAFF_ROLES.includes(values.role)) errors.role = 'Choose Admin or Office.';
+
+  if (password.length < MIN_TEMP_PASSWORD) errors.password = `Use at least ${MIN_TEMP_PASSWORD} characters.`;
+
+  return { errors, data: { name, email, phone, role: values.role }, password };
+}

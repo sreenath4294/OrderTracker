@@ -38,15 +38,15 @@ Staff accounts have two parts: a login in Firebase Authentication, and a staff p
 
 ### Adding more staff (in the app)
 
-1. Firebase console > Security > Authentication > Users > **Add user** with their email and a starting password.
-2. Copy their **User UID**.
-3. In the app: **Staff > Add**, paste the UID, fill in name, email and role, and save. They can sign in straight away.
+1. Open **Staff > Add**.
+2. Enter the name, email, role and a temporary password (at least 8 characters). Save.
+3. Tell the person their email and temporary password. They sign in with them, then can change the password with **Forgot password**.
 
-Deactivating a staff member in the app signs them out immediately. An admin cannot change their own role or deactivate themselves.
+The app creates the login on a separate connection, so your admin session stays signed in. Deactivating someone in the app signs them out at once. An admin cannot change their own role or deactivate themselves.
 
-**Later (production):** step 1 can be replaced by a Cloud Function that creates the login and the profile together. The place to plug it in is marked `CLOUD FUNCTION PLACEHOLDER` in `src/services/staffService.js`.
+**Later (production):** this can move to a Cloud Function (needs Blaze billing). The place is marked `CLOUD FUNCTION PLACEHOLDER` in `src/services/staffService.js`.
 
-The first time an admin opens the app while online, it creates the default settings lists (customer types, billing types, payment modes) in the `settings` collection. Office users need this to have happened before they can add customers.
+The first time an admin opens the app while online, it creates the default settings lists in the `settings` collection.
 
 ## 4. Run locally
 

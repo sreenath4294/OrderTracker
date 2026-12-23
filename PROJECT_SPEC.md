@@ -26,6 +26,8 @@
   - After dispatch the run cannot be changed, and orders cannot be added or removed.
   - Mark delivered: an order that is Out for Delivery becomes Delivered (logged). Available from the run page and the order page. Works offline.
   - Complete: only a Dispatched run. If orders are still out for delivery, the user is warned and may still complete.
+- 2026-12-23 (staff creation):
+  - Admins create staff logins from Staff > Add (no Firebase console step). Email must be unique among staff. A temporary password is set by the admin.
 - 2026-12-23 (review changes, batch A2):
   - Products: bags have a weight type. Fixed-weight bags work like boxes: fixed weight, priced per bag. Weighed (varies) bags are priced per kg.
   - Price changes: a product's price history is kept as {price, effectiveFrom}. Changing a price asks for the date it applies from (today or later). Orders take their price when created, so orders created on or after that date use the new price, and earlier orders keep theirs. Editing an existing order does not re-price its lines.
@@ -66,7 +68,7 @@ Do NOT build a separate Node backend. All data access goes through Firestore wit
   - admin: everything, including staff, vehicles, settings, and all office functions
   - office: manage customers, products, orders, routes, route runs, and payments
 - A delivery role (drivers viewing their own vehicle's runs) is planned for a later version and is out of scope for this test.
-- Staff accounts are created by an admin. Because Firebase Auth users cannot be created from the client in this setup, for the test version create the Auth user in the Firebase console, then add the matching `users` document through the app. Document this step in the README and leave a clearly marked placeholder where a Cloud Function could replace it later.
+- Staff accounts are created by an admin inside the app: name, email, role and a temporary password (at least 8 characters). The app creates the Auth login on a separate, memory-only connection so the admin stays signed in, then writes the `users` document. The staff member changes their password with Forgot password. A marked placeholder shows where a Cloud Function (Blaze plan) can replace this later. The first admin is still created by hand (README).
 - Every page requires login. Unauthorised routes redirect to login.
 - A signed-in user with no `users` document, or with `active: false`, sees a clear message and is signed out.
 

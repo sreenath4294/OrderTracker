@@ -9,6 +9,9 @@ const MESSAGES = {
   'auth/user-disabled': 'This login has been disabled. Ask an admin for help.',
   'auth/too-many-requests': 'Too many attempts. Wait a few minutes, then try again.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
+  'auth/email-already-in-use': 'A login already exists for this email. Use a different email, or contact the developer if this person is missing from the app.',
+  'auth/weak-password': 'Use a stronger temporary password (at least 6 characters).',
+  'auth/operation-not-allowed': 'Email and password sign-in is not turned on in Firebase.',
 };
 
 const FALLBACK = 'Something went wrong. Try again.';
